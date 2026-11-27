@@ -1,0 +1,10 @@
+# Web framework (also installs Pydantic, used for request/response validation)
+fastapi==0.115.6
+# ASGI server that runs the FastAPI app
+uvicorn==0.32.1
+# ORM: Python classes <-> database tables
+sqlalchemy==2.0.36
+# Versioned database migrations for SQLAlchemy
+alembic==1.14.0
+# PostgreSQL driver (v3). "binary" ships a precompiled build, so nothing needs compiling.
+psycopg[binary]==3.2.3

@@ -1,0 +1,66 @@
+# Trigger Atlas: local development stack.
+# Start everything with:  docker compose up --build
+#
+# Values like ${APP_DB_USER:-atlas} mean "use APP_DB_USER from .env if set, otherwise 'atlas'",
+# so the stack works even before you create a .env file.
+
+services:
+  # One Postgres server, two databases:
+  #   trigger_atlas -> our app's data (created by POSTGRES_DB below)
+  #   airflow       -> Airflow's own metadata (created by postgres/init/01-airflow-db.sql)
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${APP_DB_USER:-atlas}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-atlas}
+      POSTGRES_DB: ${APP_DB_NAME:-trigger_atlas}
+    ports:
+      # Host port 5433 (not 5432) so it doesn't clash with a Postgres already installed on your PC.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # $$ escapes $ so the variable is read inside the container, not by docker compose.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${APP_DB_USER:-atlas}:${APP_DB_PASSWORD:-atlas}@postgres:5432/${APP_DB_NAME:-trigger_atlas}
+    # On every start: apply migrations, insert seed data (skipped if already there), start the API.
+    command: sh -c "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount the code so edits on your PC show up in the container without rebuilding.
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow:
+    image: apache/airflow:3.0.2-python3.11
+    # "standalone" runs the scheduler, DAG processor, triggerer and API server/UI in ONE container.
+    # Fine for local development; production would run them as separate services.
+    command: standalone
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      # Local dev only: every visitor to the UI is treated as admin, so there is no login screen.
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,3 @@
+# Store text files with Unix (LF) line endings, so files used inside Linux containers
+# don't break on Windows-style CRLF endings.
+* text=auto eol=lf
