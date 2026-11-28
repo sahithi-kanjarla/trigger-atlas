@@ -1,12 +1,12 @@
 """Read and write the demo_cache table (one JSON answer per key).
 
-Used as a FALLBACK: an endpoint first tries the real computation; only if the IMD
-files are missing (FileNotFoundError, or no file for that day) does it look here.
-So on your PC nothing changes, and on the hosted demo the same endpoints still answer.
+The hosted demo has no IMD files. There, the insights endpoints answer from here
+(DEMO_MODE=1), and the map uses a stored rain grid whenever a day has no IMD file.
+On your PC, with the files, nothing changes. Plain Python only (no numpy), because
+the hosted API imports this module.
 """
 from datetime import date
 
-import numpy as np
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -23,6 +23,10 @@ CHART_DAYS = 30
 
 def backtest_key(i: int, j: int) -> str:
     return f"backtest:{i}:{j}"
+
+
+def pin_backtest_key(pincode: str) -> str:
+    return f"backtest_pin:{pincode}"
 
 
 def mismatch_key(i: int, j: int) -> str:
@@ -58,15 +62,30 @@ def put(session: Session, items: dict) -> None:
     session.commit()
 
 
-def rain_day(session: Session, day: date) -> np.ndarray | None:
-    """One day's full IMD rain grid (NaN = no data), or None if the demo doesn't keep it."""
-    values = get(session, rain_day_key(day))
-    return None if values is None else np.array(values, dtype=np.float64)  # None -> NaN
+def rain_day(session: Session, day: date) -> list[list[float | None]] | None:
+    """One day's full IMD rain grid (None = no data in that cell), or None if the demo
+    doesn't keep that day."""
+    return get(session, rain_day_key(day))
 
 
-def grid_to_json(rain: np.ndarray) -> list[list[float | None]]:
-    """NaN isn't valid JSON, so no-data cells become null. One decimal is plenty for mm."""
-    return [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in rain]
+def rain_at(session: Session, days: list[date], i: int, j: int) -> dict[date, float | None]:
+    """Rain in one cell (row i, column j) on each of `days` that the demo keeps a map for.
+
+    One query for all days, and Postgres picks out payload[i][j] itself, so only a few
+    numbers travel over the network instead of ~100 KB per day (the 30-day chart).
+    """
+    if not days:
+        return {}
+    keys = {rain_day_key(d): d for d in days}
+    rows = session.execute(
+        select(DemoCache.key, DemoCache.payload[i][j].as_float()).where(DemoCache.key.in_(keys))
+    ).all()
+    return {keys[key]: value for key, value in rows}
+
+
+def grid_to_json(rain: list[list[float | None]]) -> list[list[float | None]]:
+    """One decimal is plenty for mm, and keeps the stored JSON small."""
+    return [[None if v is None else round(v, 1) for v in row] for row in rain]
 
 
 def kept_rain_days(today: date) -> set[date]:

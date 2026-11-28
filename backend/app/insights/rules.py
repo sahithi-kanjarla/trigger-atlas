@@ -44,14 +44,12 @@ from sqlalchemy.orm import Session
 
 from app.insights import imd_grid
 from app.insights.backtest import daily_payouts
+# 115.6 mm (one of the neighbour levels) is where IMD's "very heavy rain" starts.
+from app.insights.constants import BASE_LEVEL_MM, NEIGHBOUR_LEVELS_MM, RETURN_PERIOD_YEARS
 from app.models import Policy, Reading
 from app.pipeline.locations import pincode_coords
 from app.seed import FLAT_TIERS, TIERED_TIERS
 
-BASE_LEVEL_MM = 80.0  # the yardstick level, and the first tier of the flat/tiered rules
-RETURN_PERIOD_YEARS = 5
-# Levels N for the tiered_neighbour_at_N rule. 115.6 mm is where IMD's "very heavy rain" starts.
-NEIGHBOUR_LEVELS_MM = (90.0, 100.0, 110.0, 115.6, 130.0, 150.0)
 
 RULES = {
     "flat_80": "Flat: Rs 300 if own cell >= 80 mm",

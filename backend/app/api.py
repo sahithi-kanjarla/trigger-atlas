@@ -10,9 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import DEMO_MODE
+from app import config
 from app.db import get_session
-from app.insights import imd_grid
+from app.imd_cells import STEP, cell_centre, cell_index
 from app.models import Payout, Policy, Product, ReviewItem
 from app.payout_rules import NO_PAYOUT, PAY, REVIEW
 from app.pipeline.evaluate_policies import OFFICIAL_SOURCE, evaluate
@@ -44,9 +44,9 @@ def list_pincodes():
     areas = pincode_areas()
     rows = []
     for pin, point in sorted(pincode_coords().items()):
-        cell_lat, cell_lon = imd_grid.cell_centre(*imd_grid.cell_index(point.lat, point.lon))
+        cell_lat, cell_lon = cell_centre(*cell_index(point.lat, point.lon))
         rows.append(PincodeOut(pincode=pin, area=areas[pin], lat=point.lat, lon=point.lon,
-                               cell_lat=cell_lat, cell_lon=cell_lon, cell_size_deg=imd_grid.STEP))
+                               cell_lat=cell_lat, cell_lon=cell_lon, cell_size_deg=STEP))
     return rows
 
 
@@ -54,7 +54,7 @@ def list_pincodes():
 def create_policy(body: PolicyCreate, session: Session = Depends(get_session)):
     """Create a policy. The PIN code must be one we fetch weather for, otherwise
     the policy could never be evaluated and would sit in review forever."""
-    if DEMO_MODE:
+    if config.DEMO_MODE:
         # The hosted demo is public: don't let strangers write to its database.
         raise HTTPException(403, "The live demo is read-only. Run the project locally to add policies.")
     if session.get(Product, body.product_id) is None:

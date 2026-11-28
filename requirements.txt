@@ -1,0 +1,12 @@
+# SLIM dependencies for the hosted demo API on Vercel (api/index.py) ONLY.
+# The full list for local development, Docker and the pipelines is backend/requirements.txt.
+#
+# In demo mode the API never imports numpy, pandas, xarray or imdlib (tested in
+# backend/tests/test_demo.py), so they are left out: that keeps the function small
+# (well under Vercel's size limit) and its cold start short.
+# Versions match backend/requirements.txt.
+fastapi==0.115.6
+sqlalchemy==2.0.36
+psycopg[binary]==3.2.3
+# City search (/places) calls Open-Meteo's geocoding API from the server.
+requests==2.34.2

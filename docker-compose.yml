@@ -70,6 +70,9 @@ services:
       - ./airflow/dags:/opt/airflow/dags
       # Our pipeline code. The DAG runs it as: python -m app.pipeline.<step>
       - ./backend:/opt/atlas/backend
+      # The 20 years of IMD files the backend downloaded, for the refresh_insights step.
+      # Read-only (:ro): Airflow only reads them.
+      - imd_cache:/imd-cache:ro
     depends_on:
       postgres:
         condition: service_healthy

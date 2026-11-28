@@ -10,7 +10,8 @@ the live endpoints, so the demo shows exactly the numbers you see locally.
 What it stores (all from real IMD data):
 - backtest:<i>:<j>  and  mismatch:<i>:<j>  for every IMD land cell (~4,900 cells):
   what the map's click panel shows, at the 80 mm trigger.
-- mismatch:area and rules_compare: the Hyderabad numbers on the Insights page.
+- mismatch:area, rules_compare and backtest_pin:<pincode>: the Hyderabad numbers on
+  the Insights page (app/pipeline/refresh_insights.py, also run daily by Airflow).
 - rain_day:<date>: the full rain map for each key day and the 30 days before it
   (for the 30-day chart), plus the last 30 days.
 Takes a few minutes. Safe to re-run: every key is overwritten (upsert).
@@ -21,11 +22,10 @@ from datetime import date, timedelta
 from app.db import SessionLocal
 from app.demo import store
 from app.insights import imd_grid
-from app.insights.api import _compute_rules_compare, get_mismatch, mismatch_answer
 from app.insights.backtest import backtest
-from app.insights.rules import NEIGHBOUR_LEVELS_MM
+from app.insights.compute import mismatch_answer
 from app.maps import sources
-from app.pipeline import imd
+from app.pipeline import imd, refresh_insights
 from app.seed import TIERED_TIERS
 
 THRESHOLD_MM = 80.0
@@ -60,14 +60,6 @@ def build_cells(session) -> int:
     return cells
 
 
-def build_hyderabad(session) -> None:
-    """The two Insights-page answers that need the IMD files."""
-    store.put(session, {
-        store.AREA_MISMATCH_KEY: get_mismatch(lat=None, lon=None, threshold=THRESHOLD_MM, session=session),
-        store.RULES_COMPARE_KEY: _compute_rules_compare(session, NEIGHBOUR_LEVELS_MM),
-    })
-
-
 def build_rain_days(session, today: date) -> int:
     """Full rain maps for the key days (and the 30 days before each) and the last 30 days."""
     saved = 0
@@ -94,8 +86,7 @@ def main() -> None:
     today = date.today() - timedelta(days=1)
     with SessionLocal() as session:
         log.info("Rain maps: %d days saved", build_rain_days(session, today))
-        build_hyderabad(session)
-        log.info("Hyderabad rule comparison and mismatch saved")
+        refresh_insights.refresh(session)  # rule comparison, area mismatch, PIN backtests
         log.info("Map click panel: %d cells saved", build_cells(session))
 
 

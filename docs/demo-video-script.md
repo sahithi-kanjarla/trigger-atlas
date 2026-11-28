@@ -1,7 +1,7 @@
 # 90-second demo video script
 
 **Setup:** record the live site (or `localhost:4000`) full-screen at 1440×900 in a light browser theme,
-with no other tabs or bookmarks visible. Before recording, open each page once so the Render server is
+with no other tabs or bookmarks visible. Before recording, open each page once so the serverless API is
 awake and the data is cached. Speak slowly. The script is about 210 words, which fits in 90 s.
 Free tools: OBS Studio or the Windows Snipping Tool's screen recorder.
 
@@ -17,5 +17,5 @@ Free tools: OBS Studio or the Windows Snipping Tool's screen recorder.
 
 **Tips**
 - Keep the mouse still while speaking, and move it only to point.
-- If the first load is slow (the free server waking up), cut that part out in editing.
+- If the first load is slow (the API and database waking up after a quiet spell), cut that part out in editing.
 - Export at 1080p. Add captions: many people watch muted on LinkedIn.

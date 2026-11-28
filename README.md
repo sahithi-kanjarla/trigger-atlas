@@ -83,8 +83,7 @@ flowchart LR
   subgraph hosted["Hosted demo (free tiers)"]
     GHA["GitHub Actions cron<br/>06:00 UTC, same commands"]
     NEON[("Neon Postgres<br/>+ demo_cache")]
-    RENDER["FastAPI on Render<br/>DEMO_MODE=1, read-only"]
-    VERCEL["React build on Vercel<br/>/api/* → Render"]
+    VERCEL["Vercel, one project, Singapore<br/>React build + FastAPI function<br/>(api/index.py, DEMO_MODE=1)"]
   end
 
   IMD --> AF
@@ -99,8 +98,7 @@ flowchart LR
   IMD --> GHA
   OM --> GHA
   GHA --> NEON
-  NEON <--> RENDER
-  RENDER --> VERCEL
+  NEON <--> VERCEL
 ```
 
 - **One rule for "rain day":** IMD is the official payout source. A policy's rain day D is IMD's day D:
@@ -119,18 +117,26 @@ Locally, **Airflow** (`airflow/dags/daily_trigger_atlas.py`) runs the daily pipe
 backoff. Keeping Airflow running 24/7 in the cloud costs money, so the hosted demo uses a **GitHub
 Actions cron** (`.github/workflows/daily-pipeline.yml`). It runs at the same time (06:00 UTC = 11:30 IST,
 after IMD's day closes) and runs **the exact same commands** (`python -m app.pipeline.<step>`) against
-the hosted database. Its last step, `app.demo.refresh`, records when it ran and prunes old map data so
-the free database stays small.
+the hosted database. Locally, the DAG's last task, `refresh_insights`, recomputes the rule comparison,
+the area mismatch and the PIN backtests into `demo_cache`, so the next copy to the hosted database
+carries fresh numbers. The hosted job has no IMD yearly files, so its last step is instead
+`app.demo.refresh`, which records when it ran and prunes old map data so the free database stays small.
 
 ### Demo mode
 
 The 20-year analysis reads IMD's yearly files (~500 MB), which are too big for a free host.
 `python -m app.demo.build` runs the **same functions** locally and stores their answers in a
 `demo_cache` table. It covers the backtest and mismatch for all 4,964 IMD land cells, the Hyderabad rule
-comparison, and full rain maps for the key days (14 Oct 2020, 9 Oct 2022, 1 Sep 2024) and the last 30
-days. That adds about 8 MB. The endpoints try the files first and fall back to the cache only when the
-files are missing, so the local app is unchanged. Policies, payouts, PIN-code readings and replays live
-in Postgres and work fully in the demo. `DEMO_MODE=1` makes the public API read-only.
+comparison and PIN backtests, and full rain maps for the key days (14 Oct 2020, 9 Oct 2022, 1 Sep 2024)
+and the last 30 days. That adds about 8 MB. With `DEMO_MODE=1`, the insights endpoints read those
+answers instead of computing, and the public API is read-only. Policies, payouts, PIN-code readings and
+replays live in Postgres and work fully in the demo.
+
+**Serverless-sized.** The hosted API is one Vercel Python function (`api/index.py`), in the same region
+as the database (Singapore). The maths that needs pandas/xarray lives in `insights/compute.py`. It is
+imported only when something is really computed, and the map code uses plain Python lists (numpy is
+loaded only to read an IMD file). So in demo mode the API never loads numpy, pandas or xarray (a test
+checks this), and it installs from a slim `requirements.txt` of ~55 MB instead of the full one.
 
 ## Run it locally
 
@@ -176,8 +182,10 @@ docker compose exec backend pytest
 
 ```
 backend/app/
-  pipeline/    fetch_weather, validate, evaluate_policies, backfill (the daily job's steps)
+  pipeline/    fetch_weather, validate, evaluate_policies, refresh_insights, backfill
   insights/    backtest, neighbour mismatch, rule comparison, IMD file reader, ERA5 check
+               (api.py = endpoints; compute.py = the pandas/xarray maths, loaded only when needed)
+  imd_cells.py the IMD grid's shape and the point -> cell rule, in plain Python
   maps/        /grid, /weather, /places
   demo/        demo_cache: build (local, once), refresh (daily), status endpoint
   api.py       policies, payouts, review queue, replay
@@ -187,6 +195,8 @@ backend/tests/      pytest
 airflow/dags/       the daily DAG
 frontend/src/       React pages and components
 .github/workflows/  the hosted demo's daily job
+api/index.py        Vercel entry point for the hosted API (requirements.txt = its slim deps)
+vercel.json         Vercel build, region (sin1) and /api routing
 ```
 
 ## Limitations
@@ -215,8 +225,15 @@ frontend/src/       React pages and components
 - **Satellite rainfall as a second opinion:** add CHIRPS (~5 km) and GPM IMERG (~10 km, near real time) to
   test whether a finer grid really reduces the 74 % neighbour mismatch, and to cross-check IMD where rain
   gauges are sparse.
-- **Airflow insights refresh:** the DAG's `refresh_insights` task is still a placeholder. It should
-  recompute the rule comparison and rebuild `demo_cache` when a new IMD yearly file arrives, instead of
-  that being a manual step.
+- **More perils: drought and heat.** Same engine, different index:
+  - *Drought:* cumulative rain over the monsoon season compared with that place's normal (e.g. pay if
+    June–September rain is below 60 % of the 20-year average). The IMD history needed is already here.
+  - *Heat:* days whose **maximum** temperature crosses a heatwave level. IMD's criteria are ≥ 40 °C with
+    ≥ 4.5 °C above normal, or ≥ 45 °C outright. That needs daily *max* temperature (e.g. IMD's gridded
+    max-temperature data, or Open-Meteo's `temperature_2m_max`), because today we store only the daily
+    *mean*, which would understate heat badly.
+- **Roll the 20 years forward automatically:** when IMD publishes a new yearly archive, the DAG could
+  move the analysis window and rebuild the per-cell demo cache, instead of that being a manual
+  once-a-year step.
 - Alerting on the review queue (e.g. email when a policy-day needs a human).
 - A proper return-period fit (e.g. GEV) instead of the simple "4th-largest of 20 yearly maxima" threshold.

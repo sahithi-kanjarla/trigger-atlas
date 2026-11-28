@@ -1,4 +1,4 @@
-"""Daily Trigger Atlas pipeline: fetch weather -> validate -> payouts -> (insights).
+"""Daily Trigger Atlas pipeline: fetch weather -> validate -> payouts -> insights.
 
 Airflow only ORCHESTRATES here: when to run, in what order, and what to do on failure.
 The real work is plain Python commands in backend/app/pipeline/, which you can also run
@@ -19,7 +19,7 @@ unique key. That is what makes automatic retries safe.
 from datetime import datetime, timedelta
 
 from airflow.providers.standard.operators.bash import BashOperator
-from airflow.sdk import Param, TaskGroup, dag, task
+from airflow.sdk import Param, TaskGroup, dag
 
 ATLAS_PYTHON = "/opt/airflow/atlas-venv/bin/python"
 ATLAS_CODE = "/opt/atlas/backend"
@@ -31,11 +31,13 @@ ATLAS_CODE = "/opt/atlas/backend"
 TARGET_DATE = "{{ params.target_date or macros.ds_add(dag_run.run_after | ds, -1) }}"
 
 
-def pipeline_step(task_id: str, command: str) -> BashOperator:
+def pipeline_step(task_id: str, command: str, env: dict | None = None) -> BashOperator:
     return BashOperator(
         task_id=task_id,
         bash_command=f"{ATLAS_PYTHON} -m app.pipeline.{command}",
         cwd=ATLAS_CODE,  # so "app" is importable
+        env=env,
+        append_env=True,  # add `env` to Airflow's own environment instead of replacing it
     )
 
 
@@ -74,12 +76,14 @@ def daily_trigger_atlas():
     # Safe to retry or re-run: a policy is never paid twice for the same day.
     evaluate_policies = pipeline_step("evaluate_policies", f"evaluate_policies --date {TARGET_DATE}")
 
-    @task
-    def refresh_insights():
-        print("TODO (later phase): recompute rule-comparison stats")
+    # Recomputes the rule comparison, area mismatch and PIN backtests from the 20-year IMD
+    # files (mounted read-only from the backend's cache, see docker-compose.yml) and saves
+    # them in demo_cache, ready to be copied to the hosted demo.
+    refresh_insights = pipeline_step("refresh_insights", "refresh_insights",
+                                     env={"IMDLIB_CACHE": "/imd-cache"})
 
     # >> sets the order: each step runs only after the previous one succeeds.
-    fetch_weather >> validate >> evaluate_policies >> refresh_insights()
+    fetch_weather >> validate >> evaluate_policies >> refresh_insights
 
 
 daily_trigger_atlas()

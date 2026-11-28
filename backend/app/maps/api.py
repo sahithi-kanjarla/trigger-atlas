@@ -3,15 +3,14 @@ GET /places (city search). All read-only."""
 from datetime import date, timedelta
 from typing import Literal
 
-import numpy as np
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.config import DEMO_MODE
+from app import config
 from app.db import get_session
 from app.demo.store import KEY_DAYS
-from app.insights.imd_grid import LAT0, LON0, NLAT, NLON, STEP
+from app.imd_cells import LAT0, LON0, NLAT, NLON, STEP
 from app.maps import places, sources
 from app.maps.schemas import GridOut, Place, WeatherOut
 
@@ -32,7 +31,7 @@ def _check_in_grid(lat: float, lon: float) -> None:
 
 
 def _round(value) -> float | None:
-    return None if value is None or np.isnan(value) else round(float(value), 1)
+    return None if value is None else round(float(value), 1)
 
 
 @router.get("/grid", response_model=GridOut)
@@ -45,7 +44,7 @@ def get_grid(
     day = day or sources.latest_day(session, layer)
     grid = sources.day_grid(session, layer, day) if day else None
     if grid is None:
-        if layer == "rain" and DEMO_MODE:
+        if layer == "rain" and config.DEMO_MODE:
             key_days = ", ".join(d.strftime("%d %b %Y").lstrip("0") for d in KEY_DAYS)
             hint = (f"the live demo keeps rain maps for {key_days} and the most recent days only. "
                     "Run the project locally for every day since 2006")
@@ -54,14 +53,14 @@ def get_grid(
         else:
             hint = "temperature and cloud cover are only stored for days the daily pipeline fetched"
         raise HTTPException(404, f"No {layer} data for {day}: {hint}")
-    valid = grid.values[~np.isnan(grid.values)]
+    valid = [v for row in grid.values for v in row if v is not None]
     return GridOut(
         layer=layer, date=day, unit=sources.LAYERS[layer][2], source=grid.source,
         data_from=grid.data_from, day_definition=DAY_DEFINITIONS[grid.source],
         lat0=LAT0, lon0=LON0, step=grid.step,
         values=[[_round(v) for v in row] for row in grid.values],
-        min=_round(valid.min()) if valid.size else None,
-        max=_round(valid.max()) if valid.size else None,
+        min=_round(min(valid)) if valid else None,
+        max=_round(max(valid)) if valid else None,
     )
 
 
