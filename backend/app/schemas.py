@@ -40,6 +40,25 @@ class PolicyOut(BaseModel):
     premium: Decimal
 
 
+class ProductOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    peril: str
+    tiers: list[dict]  # [{"min_rain_mm": 80, "payout_inr": 300}, ...]
+
+
+class PincodeOut(BaseModel):
+    pincode: str
+    area: str
+    lat: float
+    lon: float
+    cell_lat: float  # centre of the 0.25 degree IMD cell this PIN's rain is read from
+    cell_lon: float
+    cell_size_deg: float
+
+
 class PayoutOut(BaseModel):
     id: int
     policy_id: int

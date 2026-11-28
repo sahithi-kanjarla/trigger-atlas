@@ -1,7 +1,7 @@
 // The first-visit "how it works" card. Shown once (remembered in localStorage),
 // and again whenever you press "How it works".
 
-const STEPS = [
+export const STEPS = [
   { title: "Choose a place and a rain level", text: "Search a city or tap anywhere in India. Our sample policies use 80 mm of rain in a day." },
   { title: "We watch real weather data every day", text: "Official IMD rainfall for all of India arrives each morning and is checked automatically." },
   { title: "If rain crosses the level, the payout is recorded", text: "Automatically, with no claim form and no surveyor. (Here it is only recorded: no real money moves.)" },

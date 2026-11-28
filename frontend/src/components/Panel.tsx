@@ -2,36 +2,17 @@
 // "Would this have paid?" (20-year backtest) and the neighbour mismatch score.
 // On a phone it becomes a sheet at the bottom of the screen.
 
-import { useEffect, useState } from "react";
 import { api, type Backtest, type Mismatch, type Weather } from "../api";
+import { longDate, rupees } from "../lib/format";
+import { useLoad, type Load } from "../lib/useLoad";
 import InfoTip from "./InfoTip";
 import RainChart from "./RainChart";
+import { ErrorText, Skeleton } from "./ui";
 
 interface Props {
   point: { lat: number; lon: number; name?: string };
   date: string | undefined;
   onClose: () => void;
-}
-
-type Load<T> = { data?: T; error?: string };
-
-const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-const longDate = (iso: string) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
-
-/** Run `fetcher` whenever `deps` change; cancel the old request if they change again. */
-function useLoad<T>(fetcher: (signal: AbortSignal) => Promise<T>, deps: unknown[]): Load<T> | null {
-  const [state, setState] = useState<Load<T> | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    setState(null); // null = loading
-    fetcher(controller.signal)
-      .then((data) => setState({ data }))
-      .catch((e) => { if (e.name !== "AbortError") setState({ error: e.message }); });
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return state;
 }
 
 export default function Panel({ point, date, onClose }: Props) {
@@ -200,5 +181,3 @@ function Section({ title, tip, children }: { title: string; tip: string; childre
   );
 }
 
-const Skeleton = ({ h }: { h: string }) => <div className={`${h} animate-pulse rounded-lg bg-slate-100`} />;
-const ErrorText = ({ text }: { text: string }) => <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">{text}</p>;

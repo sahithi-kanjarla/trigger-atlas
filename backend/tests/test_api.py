@@ -68,3 +68,16 @@ def test_replay_endpoint_is_a_dry_run(client, session, make_policy, add_reading)
 def test_replay_rejects_future_dates(client):
     tomorrow = (date.today() + timedelta(days=1)).isoformat()
     assert client.get("/replay", params={"date": tomorrow}).status_code == 422
+
+
+def test_products_and_pincodes(client, make_policy):
+    make_policy()
+    [product] = client.get("/products").json()
+    assert product["tiers"][0]["min_rain_mm"] == 80
+
+    pins = {p["pincode"]: p for p in client.get("/pincodes").json()}
+    assert len(pins) == 15
+    assert pins["500081"]["area"] == "Madhapur"
+    # Madhapur and Ameerpet are ~8 km apart and fall in the same 25 km IMD cell.
+    same_cell = lambda p: (p["cell_lat"], p["cell_lon"])
+    assert same_cell(pins["500081"]) == same_cell(pins["500038"]) == (17.5, 78.5)

@@ -5,13 +5,9 @@ import { Map as MapLibreMap, Marker, NavigationControl, type ImageSource } from 
 import { useEffect, useRef } from "react";
 import type { Grid } from "../api";
 import type { Overlay } from "../lib/overlay";
+import { HIDDEN_BASEMAP_LAYERS, STYLE_URL } from "../lib/basemap";
 
-// Free vector tiles, no API key. "Positron" is a light, quiet basemap, so our colours stand out.
-const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 const INDIA_BOUNDS: [[number, number], [number, number]] = [[67.5, 6.0], [98.5, 37.5]];
-// The basemap's own country and disputed-area lines come from OpenStreetMap. We hide them
-// and draw India's boundary as shown by the Survey of India (public/india-soi.geojson).
-const HIDDEN_BASEMAP_LAYERS = ["boundary_2", "boundary_disputed"];
 
 interface Props {
   overlay: Overlay | null;

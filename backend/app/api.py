@@ -11,14 +11,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
+from app.insights import imd_grid
 from app.models import Payout, Policy, Product, ReviewItem
 from app.payout_rules import NO_PAYOUT, PAY, REVIEW
 from app.pipeline.evaluate_policies import OFFICIAL_SOURCE, evaluate
-from app.pipeline.locations import pincode_coords
+from app.pipeline.locations import pincode_areas, pincode_coords
 from app.schemas import (
     PayoutOut,
+    PincodeOut,
     PolicyCreate,
     PolicyOut,
+    ProductOut,
     ReplayOut,
     ReplayRow,
     ReplaySummary,
@@ -26,6 +29,24 @@ from app.schemas import (
 )
 
 router = APIRouter()
+
+
+@router.get("/products", response_model=list[ProductOut])
+def list_products(session: Session = Depends(get_session)):
+    return session.scalars(select(Product).order_by(Product.id)).all()
+
+
+@router.get("/pincodes", response_model=list[PincodeOut])
+def list_pincodes():
+    """The Hyderabad PIN codes policies can use, each with the IMD cell its rain comes
+    from. Several PINs share one cell, so they always get the same rain number."""
+    areas = pincode_areas()
+    rows = []
+    for pin, point in sorted(pincode_coords().items()):
+        cell_lat, cell_lon = imd_grid.cell_centre(*imd_grid.cell_index(point.lat, point.lon))
+        rows.append(PincodeOut(pincode=pin, area=areas[pin], lat=point.lat, lon=point.lon,
+                               cell_lat=cell_lat, cell_lon=cell_lon, cell_size_deg=imd_grid.STEP))
+    return rows
 
 
 @router.post("/policies", response_model=PolicyOut, status_code=201)

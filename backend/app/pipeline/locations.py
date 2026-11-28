@@ -32,6 +32,12 @@ def pincode_coords() -> dict[str, Point]:
         return {r["pincode"]: Point(float(r["lat"]), float(r["lon"]), r["pincode"]) for r in csv.DictReader(f)}
 
 
+def pincode_areas() -> dict[str, str]:
+    """PIN code -> its area name (e.g. "500081" -> "Madhapur"), for showing on the map."""
+    with open(DATA_DIR / "hyderabad_pincodes.csv", encoding="utf-8") as f:
+        return {r["pincode"]: r["area"] for r in csv.DictReader(f)}
+
+
 def policy_pincode_points(session: Session) -> list[Point]:
     """One point per distinct PIN code that appears in the policies table."""
     coords = pincode_coords()
