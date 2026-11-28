@@ -55,19 +55,26 @@ export function ShowMore({ label, hideLabel, children }: { label: string; hideLa
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="mt-4 inline-flex items-center gap-1.5 rounded text-sm font-medium text-brand hover:text-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
-      >
-        {open ? (hideLabel ?? "Show less") : label}
-        <svg viewBox="0 0 16 16" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      <ShowMoreButton open={open} onToggle={() => setOpen(!open)} label={label} hideLabel={hideLabel} />
       {open && <div className="mt-6">{children}</div>}
     </div>
+  );
+}
+
+/** Just the button, for lists that show their first few rows and grow in place (e.g. the policy table). */
+export function ShowMoreButton({ open, onToggle, label, hideLabel }: { open: boolean; onToggle: () => void; label: string; hideLabel?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="mt-4 inline-flex items-center gap-1.5 rounded text-sm font-medium text-brand hover:text-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+    >
+      {open ? (hideLabel ?? "Show less") : label}
+      <svg viewBox="0 0 16 16" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
+        <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 

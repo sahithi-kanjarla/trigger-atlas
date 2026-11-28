@@ -1,6 +1,6 @@
 // The Hyderabad page. It opens on the 2020 floods and says, in one sentence, what the
 // engine would have done that day. Below: the map beside who would have been paid, then a
-// collapsed "behind the scenes": what the daily pipeline actually recorded, and the policy list.
+// compact "behind the scenes": what the daily pipeline actually recorded, and the policy list.
 
 import { useMemo, useState } from "react";
 import { api, type PayoutRow, type Policy, type Product, type Replay, type ReplayRow, type ReviewRow } from "../api";
@@ -8,12 +8,14 @@ import { DatePicker } from "../components/Controls";
 import HyderabadMap, { type PinStatus } from "../components/HyderabadMap";
 import InfoTip from "../components/InfoTip";
 import PolicyForm from "../components/PolicyForm";
-import { Badge, ErrorText, FiredBadge, Page, Section, ShowMore, Skeleton, SubTitle } from "../components/ui";
+import { Badge, ErrorText, FiredBadge, Page, Section, ShowMoreButton, Skeleton, SubTitle } from "../components/ui";
 import { rupees, shortDate } from "../lib/format";
 import { activeOn, FLOOD_DAY, tierText } from "../lib/policy";
 import { useLoad, type Load } from "../lib/useLoad";
 
 const HYDERABAD = { lat: 17.385, lon: 78.4867 };
+const PIPELINE_START = "2026-06-01"; // the sample policies start here, so the daily job records from this day
+const FIRST_ROWS = 5; // policy rows shown before "Show all"
 
 export default function HyderabadPage() {
   // Static lists, loaded once. `refresh` is bumped after a new policy is added.
@@ -116,53 +118,60 @@ export default function HyderabadPage() {
       <Section
         title="Behind the scenes"
         intro="What the daily pipeline actually saved for this day, and the sample policies it checks."
-        className="border-t border-slate-200 pt-12 sm:pt-16"
+        className="border-t border-slate-200 pt-12"
       >
-        <ShowMore label="Show pipeline and policies" hideLabel="Hide pipeline and policies">
-          <SubTitle tip="Every morning one Airflow job runs these four steps. It saves real recorded payouts (at most one per policy per day) and holds back doubtful readings for a person to check instead of paying.">
-            Recorded on {shortDate(day)}
-          </SubTitle>
-          <Pipeline />
-          <div className="mt-4 max-w-2xl">
-            <Recorded payouts={payouts} review={review} pinArea={pinArea} />
-          </div>
+        <SubTitle tip="Every morning one Airflow job runs these four steps. It saves real recorded payouts (at most one per policy per day) and holds back doubtful readings for a person to check instead of paying.">
+          Recorded on {shortDate(day)}
+        </SubTitle>
+        <Pipeline />
+        <div className="mt-4 max-w-2xl">
+          <Recorded day={day} payouts={payouts} review={review} pinArea={pinArea} />
+        </div>
 
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-3">
-            <SubTitle tip="Fictional people on real Hyderabad PIN codes. The terms follow public weather-insurance products: a fixed amount on a heavy-rain day.">
-              Sample policies
-            </SubTitle>
-            {!adding && products?.data && pincodes?.data && (
-              <button onClick={() => setAdding(true)} className="mb-3 h-9 rounded-lg border border-slate-300 px-3.5 text-sm font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-50">+ Add policy</button>
-            )}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+          <SubTitle tip="Fictional people on real Hyderabad PIN codes. The terms follow public weather-insurance products: a fixed amount on a heavy-rain day.">
+            Sample policies
+          </SubTitle>
+          {!adding && products?.data && pincodes?.data && (
+            <button onClick={() => setAdding(true)} className="mb-3 h-9 rounded-lg border border-slate-300 px-3.5 text-sm font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-50">+ Add policy</button>
+          )}
+        </div>
+        {adding && products?.data && pincodes?.data && (
+          <div className="mb-6">
+            <PolicyForm
+              pincodes={pincodes.data}
+              products={products.data}
+              onCancel={() => setAdding(false)}
+              onCreated={() => { setAdding(false); setRefresh((n) => n + 1); }}
+            />
           </div>
-          {adding && products?.data && pincodes?.data && (
-            <div className="mb-6">
-              <PolicyForm
-                pincodes={pincodes.data}
-                products={products.data}
-                onCancel={() => setAdding(false)}
-                onCreated={() => { setAdding(false); setRefresh((n) => n + 1); }}
-              />
-            </div>
-          )}
-          {!policies ? <Skeleton h="h-64" /> : policies.error ? <ErrorText text={policies.error} /> : (
-            <PolicyTable policies={policies.data!} products={products?.data ?? []} pinArea={pinArea} today={latest?.data} />
-          )}
-        </ShowMore>
+        )}
+        {!policies ? <Skeleton h="h-64" /> : policies.error ? <ErrorText text={policies.error} /> : (
+          <PolicyTable policies={policies.data!} products={products?.data ?? []} pinArea={pinArea} today={latest?.data} />
+        )}
       </Section>
     </Page>
   );
 }
 
-/** The four daily pipeline steps, in order. */
+/** The four daily pipeline steps, in order, each with a one-line plain-English (i). */
+const PIPELINE_STEPS = [
+  { task: "fetch_weather", text: "Downloads the day's official IMD rainfall (plus Open-Meteo temperature and cloud) and saves it." },
+  { task: "validate", text: "Checks each reading is present and in a sensible range; doubtful ones are flagged, not used." },
+  { task: "evaluate_policies", text: "Compares each active policy with its area's rain and records any payout, at most once per day." },
+  { task: "refresh_insights", text: "Not built yet: will refresh the 20-year rule comparison. For now the API computes it once at start-up." },
+];
+
 function Pipeline() {
-  const steps = ["fetch_weather", "validate", "evaluate_policies", "refresh_insights"];
   return (
-    <ol className="flex flex-wrap items-center gap-1.5 text-xs">
-      {steps.map((t, k) => (
-        <li key={t} className="flex items-center gap-1.5">
-          <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-700">{t}</span>
-          {k < steps.length - 1 && <span className="text-slate-400">→</span>}
+    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-xs">
+      {PIPELINE_STEPS.map((step, k) => (
+        <li key={step.task} className="flex items-center gap-1.5">
+          {k > 0 && <span className="text-slate-400" aria-hidden>→</span>}
+          <span className="inline-flex items-center rounded-md bg-slate-100 py-1 pl-2 pr-1.5 font-mono text-slate-700">
+            {step.task}
+            <InfoTip text={step.text} label={`What ${step.task} does`} />
+          </span>
         </li>
       ))}
     </ol>
@@ -190,7 +199,8 @@ function Headline({ r }: { r: Replay }) {
 
 const Dot = ({ color }: { color: string }) => <span className={`h-3 w-3 rounded-full border-2 border-white ring-1 ring-slate-200 ${color}`} />;
 
-function Recorded({ payouts, review, pinArea }: {
+function Recorded({ day, payouts, review, pinArea }: {
+  day: string;
   payouts: Load<PayoutRow[]> | null;
   review: Load<ReviewRow[]> | null;
   pinArea: Record<string, string>;
@@ -199,10 +209,18 @@ function Recorded({ payouts, review, pinArea }: {
   if (payouts.error || review.error) return <ErrorText text={payouts.error ?? review.error!} />;
   const paid = payouts.data!;
   const held = review.data!;
+  if (!paid.length && !held.length && day < PIPELINE_START) {
+    return (
+      <p className="text-sm leading-relaxed text-slate-600">
+        The daily pipeline records real payouts from 1 June 2026, when the sample policies start. For past days like this one,
+        see the replay above.
+      </p>
+    );
+  }
   if (!paid.length && !held.length) {
     return (
       <p className="text-sm leading-relaxed text-slate-600">
-        Nothing was saved for this day. Either no active policy reached 80 mm, or the day is before the sample policies began (1 June 2026).
+        Nothing was saved for this day: no active policy reached 80 mm, or the daily job has not run for it yet.
       </p>
     );
   }
@@ -256,42 +274,49 @@ function ResultList({ rows, pinArea, selectedPin, onSelectPin, showWhatIf }: {
 }
 
 function PolicyTable({ policies, products, pinArea, today }: { policies: Policy[]; products: Product[]; pinArea: Record<string, string>; today?: string }) {
+  const [showAll, setShowAll] = useState(false);
   const productById = Object.fromEntries(products.map((p) => [p.id, p]));
+  const shown = showAll ? policies : policies.slice(0, FIRST_ROWS);
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b border-slate-200 text-[13px] text-slate-500">
-          <tr>
-            <th className="py-2 pr-3 font-medium">Policyholder</th>
-            <th className="px-3 py-2 font-medium">PIN code</th>
-            <th className="px-3 py-2 font-medium">Cover <InfoTip text="Flat: ₹300 on any day with 80 mm or more. Stepped: ₹300 from 80 mm, ₹600 from 120 mm, ₹1,000 from 150 mm." /></th>
-            <th className="px-3 py-2 font-medium">Dates</th>
-            <th className="py-2 text-right font-medium">Premium</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {policies.map((p) => {
-            const product = productById[p.product_id];
-            return (
-              <tr key={p.id}>
-                <td className="py-2.5 pr-3">
-                  <div className="font-medium text-slate-900">{p.holder_name}</div>
-                  <div className="text-xs text-slate-500">{p.role}</div>
-                </td>
-                <td className="px-3 py-2.5 tabular-nums text-slate-700">{p.pincode} <span className="text-slate-400">{pinArea[p.pincode]}</span></td>
-                <td className="px-3 py-2.5 text-slate-700" title={product ? tierText(product.tiers) : undefined}>
-                  {productLabel(product?.name) ?? `#${p.product_id}`}
-                </td>
-                <td className="px-3 py-2.5 text-xs text-slate-600">
-                  {shortDate(p.start_date)} – {shortDate(p.end_date)}
-                  {today && <span className="ml-2">{activeOn(p, today) ? <Badge tone="blue">active</Badge> : <Badge>{p.start_date > today ? "starts later" : "ended"}</Badge>}</span>}
-                </td>
-                <td className="py-2.5 text-right tabular-nums text-slate-900">{rupees(p.premium)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="border-b border-slate-200 text-[13px] text-slate-500">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Policyholder</th>
+              <th className="px-3 py-2 font-medium">PIN code</th>
+              <th className="px-3 py-2 font-medium">Cover <InfoTip text="Flat: ₹300 on any day with 80 mm or more. Stepped: ₹300 from 80 mm, ₹600 from 120 mm, ₹1,000 from 150 mm." /></th>
+              <th className="px-3 py-2 font-medium">Dates</th>
+              <th className="py-2 text-right font-medium">Premium</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {shown.map((p) => {
+              const product = productById[p.product_id];
+              return (
+                <tr key={p.id}>
+                  <td className="py-2.5 pr-3">
+                    <div className="font-medium text-slate-900">{p.holder_name}</div>
+                    <div className="text-xs text-slate-500">{p.role}</div>
+                  </td>
+                  <td className="px-3 py-2.5 tabular-nums text-slate-700">{p.pincode} <span className="text-slate-400">{pinArea[p.pincode]}</span></td>
+                  <td className="px-3 py-2.5 text-slate-700" title={product ? tierText(product.tiers) : undefined}>
+                    {productLabel(product?.name) ?? `#${p.product_id}`}
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-slate-600">
+                    {shortDate(p.start_date)} – {shortDate(p.end_date)}
+                    {today && <span className="ml-2">{activeOn(p, today) ? <Badge tone="blue">active</Badge> : <Badge>{p.start_date > today ? "starts later" : "ended"}</Badge>}</span>}
+                  </td>
+                  <td className="py-2.5 text-right tabular-nums text-slate-900">{rupees(p.premium)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {policies.length > FIRST_ROWS && (
+        <ShowMoreButton open={showAll} onToggle={() => setShowAll(!showAll)} label={`Show all ${policies.length}`} hideLabel={`Show first ${FIRST_ROWS}`} />
+      )}
     </div>
   );
 }

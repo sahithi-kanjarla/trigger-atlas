@@ -24,7 +24,7 @@ export default function InfoTip({ text, label = "More info" }: { text: string; l
         <span
           id={id}
           role="tooltip"
-          className="absolute left-1/2 top-6 z-30 w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg"
+          className="absolute left-1/2 top-6 z-30 w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 font-sans text-xs font-normal leading-relaxed text-white shadow-lg"
         >
           {text}
         </span>
