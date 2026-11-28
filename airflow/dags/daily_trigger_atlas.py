@@ -3,6 +3,8 @@
 Airflow only ORCHESTRATES here: when to run, in what order, and what to do on failure.
 The real work is plain Python commands in backend/app/pipeline/, which you can also run
 by hand. They run in their own virtualenv (see airflow/Dockerfile for why).
+The hosted demo has no Airflow: .github/workflows/daily-pipeline.yml runs the same
+commands on the same schedule with GitHub Actions instead.
 
 Schedule: 06:00 UTC = 11:30 IST. The run on day D processes day D-1 ("yesterday").
 

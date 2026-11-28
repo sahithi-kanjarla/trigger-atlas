@@ -3,6 +3,9 @@
 // The header sits outside the scrolling area, so it always stays at the top ("sticky").
 
 import { useEffect, useRef } from "react";
+import { api } from "./api";
+import { longDate } from "./lib/format";
+import { useLoad } from "./lib/useLoad";
 import { PAGES, useRoute } from "./lib/route";
 import HomePage from "./pages/HomePage";
 import HowItWorksPage from "./pages/HowItWorksPage";
@@ -13,6 +16,7 @@ import MapPage from "./pages/MapPage";
 export default function App() {
   const path = useRoute();
   const scroller = useRef<HTMLDivElement>(null);
+  const demo = useLoad((s) => api.demoStatus(s), [])?.data;
 
   // A new page starts at the top, not wherever the last page was scrolled to.
   useEffect(() => { scroller.current?.scrollTo(0, 0); }, [path]);
@@ -45,6 +49,7 @@ export default function App() {
           </nav>
         </div>
       </header>
+      {demo?.demo_mode && <DemoNote lastDay={demo.last_run?.pipeline_day} />}
 
       <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {path === "/" && <HomePage />}
@@ -64,5 +69,15 @@ export default function App() {
         </footer>
       </div>
     </div>
+  );
+}
+
+/** One quiet line on the hosted demo, so visitors know what is live and what is pre-computed. */
+function DemoNote({ lastDay }: { lastDay?: string }) {
+  return (
+    <p className="border-b border-slate-200 bg-slate-50 px-5 py-1.5 text-center text-xs text-slate-600">
+      Live demo, updated every morning{lastDay ? ` (last: rain day ${longDate(lastDay)})` : ""}. Read-only; 20-year history is
+      pre-computed, and old rain maps are kept for key days only.
+    </p>
   );
 }

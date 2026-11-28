@@ -2,6 +2,9 @@
 
 All three are read-only. They combine validated PIN-code readings from Postgres with
 small boxes read from the cached IMD yearly files (see imd_grid.py).
+
+Without the IMD files (the hosted demo), the answers that need them come from the
+demo_cache table instead, pre-computed by app/demo/build.py with these same functions.
 """
 import logging
 from contextlib import contextmanager
@@ -14,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
+from app.demo import store as demo_store
 from app.insights import era5_compare, imd_grid
 from app.insights.backtest import backtest
 from app.insights.mismatch import area_mismatch
@@ -62,6 +66,25 @@ def _point(pincode: str | None, lat: float | None, lon: float | None) -> tuple[f
     return lat, lon
 
 
+DEMO_THRESHOLD_MM = 80.0  # the only trigger level the demo cache was built for
+
+
+def _from_demo_cache(session: Session, key: str, threshold: float,
+                     missing: str = "No IMD rain data here: sea or outside India?"):
+    """The pre-computed answer for `key`, used when the IMD files are missing.
+    The demo cache has an answer for every IMD cell with data, at the 80 mm trigger."""
+    if threshold != DEMO_THRESHOLD_MM:
+        raise HTTPException(
+            503,
+            "This needs the 20-year IMD files, which the live demo doesn't host; it has "
+            f"pre-computed answers for the {DEMO_THRESHOLD_MM:g} mm trigger only. Run the project locally for others.",
+        )
+    payload = demo_store.get(session, key)
+    if payload is None:
+        raise HTTPException(422, missing)
+    return payload
+
+
 @router.get("/backtest", response_model=BacktestOut)
 def get_backtest(
     pincode: str | None = Query(None, pattern=r"^\d{6}$", description="A Hyderabad policy PIN code"),
@@ -82,12 +105,17 @@ def get_backtest(
             rain = own_cell_rain(session, [pincode], dates)[pincode]
             data_from = "postgres"
         else:
-            rain = imd_grid.read_box(i, i, j, j).sel(lat=cell_lat, lon=cell_lon).to_series()
-            data_from = "imd_files"
-    if not imd_grid.has_data(rain):
+            try:
+                rain = imd_grid.read_box(i, i, j, j).sel(lat=cell_lat, lon=cell_lon).to_series()
+                data_from = "imd_files"
+            except FileNotFoundError:
+                rain, data_from = None, "demo_cache"
+    if rain is None:
+        result = dict(_from_demo_cache(session, demo_store.backtest_key(i, j), threshold))
+    elif not imd_grid.has_data(rain):
         raise HTTPException(422, f"No IMD rain data at ({lat}, {lon}): sea or outside India?")
-
-    result = backtest(rain, TIERED_TIERS, threshold_mm=threshold)
+    else:
+        result = backtest(rain, TIERED_TIERS, threshold_mm=threshold)
     result["location"] = {"lat": lat, "lon": lon, "pincode": pincode,
                           "cell_lat": cell_lat, "cell_lon": cell_lon, "data_from": data_from}
     return result
@@ -106,8 +134,12 @@ def get_mismatch(
     with _grid_errors():
         if lat is not None and lon is not None:
             area = f"around ({lat}, {lon})"
-            home = [imd_grid.cell_centre(*imd_grid.cell_index(lat, lon))]
-            box = imd_grid.box_around(lat, lon, radius=1)
+            i, j = imd_grid.cell_index(lat, lon)
+            try:
+                box = imd_grid.box_around(lat, lon, radius=1)
+            except FileNotFoundError:
+                return {**_from_demo_cache(session, demo_store.mismatch_key(i, j), threshold), "area": area}
+            home = [imd_grid.cell_centre(i, j)]
         elif lat is None and lon is None:
             area = "Hyderabad policy area"
             coords = pincode_coords()
@@ -119,12 +151,21 @@ def get_mismatch(
                 c = imd_grid.cell_centre(*imd_grid.cell_index(coords[pin].lat, coords[pin].lon))
                 pins_per_cell.setdefault(c, []).append(pin)
             home = sorted(pins_per_cell)
-            box = policy_area_box(pins)
+            try:
+                box = policy_area_box(pins)
+            except FileNotFoundError:
+                return _from_demo_cache(session, demo_store.AREA_MISMATCH_KEY, threshold,
+                                        missing="The demo cache has no Hyderabad mismatch yet; run app.demo.build")
         else:
             raise HTTPException(422, "Give both lat and lon, or neither")
 
     if box.sel(lat=home[0][0], lon=home[0][1]).isnull().all():
         raise HTTPException(422, f"No IMD rain data at ({lat}, {lon}): sea or outside India?")
+    return mismatch_answer(box, home, threshold, area, pins_per_cell)
+
+
+def mismatch_answer(box, home, threshold, area, pins_per_cell=None) -> dict:
+    """The /mismatch response body. Also used by app/demo/build.py."""
     result = area_mismatch(box, home, threshold)
     years = box.time.to_index().year
     return {
@@ -180,8 +221,16 @@ def warm_rules_compare() -> None:
 
 
 def _compute_rules_compare(session: Session, neighbour_level: tuple[float, ...]) -> dict:
-    with _grid_errors():
+    try:
         policies = load_policy_rain(session)
+    except FileNotFoundError:
+        # Hosted demo: only the default levels were pre-computed.
+        if neighbour_level == NEIGHBOUR_LEVELS_MM and (cached := demo_store.get(session, demo_store.RULES_COMPARE_KEY)):
+            return cached
+        raise HTTPException(503, "The rule comparison needs the 20-year IMD files, which the live demo "
+                                 "only has pre-computed for the default neighbour levels")
+    except imd_grid.OutsideGridError as e:
+        raise HTTPException(422, str(e))
     if not policies:
         raise HTTPException(422, "No policies with known PIN codes to compare rules on")
     return {

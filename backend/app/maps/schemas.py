@@ -9,7 +9,7 @@ class GridOut(BaseModel):
     date: date
     unit: str
     source: str         # imd | open_meteo
-    data_from: str      # postgres | imd_files
+    data_from: str      # postgres | imd_files | demo_cache
     day_definition: str
     # values[i][j] is the value at lat = lat0 + i*step, lon = lon0 + j*step; null = no data.
     lat0: float

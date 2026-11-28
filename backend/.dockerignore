@@ -1,0 +1,5 @@
+# Keep the image small and free of local junk.
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

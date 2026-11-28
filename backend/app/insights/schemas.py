@@ -10,7 +10,7 @@ class Location(BaseModel):
     pincode: str | None
     cell_lat: float  # centre of the IMD cell the point falls in
     cell_lon: float
-    data_from: str  # "postgres" (validated PIN readings) or "imd_files"
+    data_from: str  # "postgres" (validated PIN readings), "imd_files" or "demo_cache" (hosted demo)
 
 
 class TierResult(BaseModel):

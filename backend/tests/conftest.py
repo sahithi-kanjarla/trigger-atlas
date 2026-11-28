@@ -71,7 +71,7 @@ def test_engine():
 def session(test_engine):
     """A session on the test database, with every table emptied first."""
     with test_engine.begin() as conn:
-        conn.execute(text("TRUNCATE readings, payouts, review_queue, policies, products RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE readings, payouts, review_queue, policies, products, demo_cache RESTART IDENTITY CASCADE"))
     with sessionmaker(bind=test_engine)() as s:
         yield s
 

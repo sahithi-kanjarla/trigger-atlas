@@ -43,7 +43,8 @@ export default function HyderabadMap({ pincodes, status, selectedPin, onSelectPi
     map.current = m;
     m.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-    m.on("load", () => {
+    // "style.load", not "load": don't wait for every basemap tile before showing the PINs.
+    m.once("style.load", () => {
       for (const id of HIDDEN_BASEMAP_LAYERS) {
         if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none");
       }

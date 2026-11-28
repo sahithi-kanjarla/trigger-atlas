@@ -1,0 +1,84 @@
+# Keeps the hosted demo up to date: the same daily steps as the Airflow DAG
+# (airflow/dags/daily_trigger_atlas.py), run by GitHub Actions against the hosted database.
+#
+# Why not Airflow here? Hosting Airflow 24/7 costs money; a scheduled GitHub Actions job is
+# free for public repos. Locally, Airflow runs the pipeline; in the hosted demo, this does.
+# Both run the exact same commands (python -m app.pipeline.<step>).
+#
+# Needs one repository secret: DATABASE_URL (the Neon connection string). See docs/DEPLOY.md.
+
+name: Daily pipeline (hosted demo)
+
+on:
+  schedule:
+    # 06:00 UTC = 11:30 IST, after IMD's day ends at 08:30 IST. Processes yesterday.
+    - cron: "0 6 * * *"
+  # Also lets you start it by hand: Actions tab -> this workflow -> "Run workflow".
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: "Day to process (YYYY-MM-DD). Leave empty for yesterday."
+        required: false
+
+# Never two runs at once (same reason as max_active_runs=1 in the DAG).
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # imdlib downloads the one small IMD file for the day here (thrown away after the run).
+      IMDLIB_CACHE: ${{ runner.temp }}/imd-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Pick the day
+        # Same rule as the DAG: the given date, or yesterday (UTC). The input goes through an
+        # env variable, never pasted into the script, so odd input can't run as a command.
+        env:
+          TARGET_DATE: ${{ inputs.target_date }}
+        run: echo "DAY=${TARGET_DATE:-$(date -u -d yesterday +%F)}" >> "$GITHUB_ENV"
+
+      - name: Apply database migrations
+        run: alembic upgrade head
+
+      # fetch_weather -> validate -> evaluate_policies -> refresh, like the DAG.
+      # If a step fails, the later steps are skipped: we never evaluate policies on a day
+      # whose data didn't arrive. (A missing reading would go to review, not pay, anyway.)
+      - name: fetch_weather (IMD)
+        # IMD is sometimes late. Like Airflow's retries: try up to 4 times, 20 minutes apart.
+        run: |
+          for attempt in 1 2 3 4; do
+            python -m app.pipeline.fetch_weather --date "$DAY" --source imd && exit 0
+            echo "IMD not available yet (attempt $attempt); waiting 20 minutes"
+            [ "$attempt" -lt 4 ] && sleep 1200
+          done
+          exit 1
+
+      - name: fetch_weather (Open-Meteo)
+        run: python -m app.pipeline.fetch_weather --date "$DAY" --source open_meteo
+
+      - name: validate
+        run: python -m app.pipeline.validate --date "$DAY"
+
+      - name: evaluate_policies
+        run: python -m app.pipeline.evaluate_policies --date "$DAY"
+
+      - name: refresh demo data
+        run: python -m app.demo.refresh --date "$DAY"

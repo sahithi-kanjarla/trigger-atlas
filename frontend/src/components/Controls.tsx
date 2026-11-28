@@ -53,3 +53,25 @@ export function DatePicker({ date, latest, onChange }: { date: string | undefine
     </div>
   );
 }
+
+// Days worth a look. The hosted demo keeps full rain maps for exactly these (plus recent days).
+// IMD labels a day by when its 24 hours END (08:30 IST), so the night of 13 Oct 2020 is "14 Oct".
+export const KEY_DAYS = [
+  { date: "2020-10-14", label: "14 Oct 2020 · Hyderabad floods" },
+  { date: "2022-10-09", label: "9 Oct 2022 · Gachibowli 116 mm" },
+  { date: "2024-09-01", label: "1 Sep 2024 · Telangana floods" },
+];
+
+export function KeyDayPicker({ date, onChange }: { date: string | undefined; onChange: (d: string) => void }) {
+  return (
+    <select
+      aria-label="Jump to a key day"
+      value={KEY_DAYS.some((d) => d.date === date) ? date : ""}
+      onChange={(e) => e.target.value && onChange(e.target.value)}
+      className="h-10 max-w-[11rem] rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none sm:max-w-none"
+    >
+      <option value="">Key days…</option>
+      {KEY_DAYS.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}
+    </select>
+  );
+}

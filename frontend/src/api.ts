@@ -8,7 +8,7 @@ export interface Grid {
   date: string;
   unit: string;
   source: string;
-  data_from: "postgres" | "imd_files";
+  data_from: "postgres" | "imd_files" | "demo_cache"; // demo_cache = hosted demo (no IMD files)
   day_definition: string;
   lat0: number;
   lon0: number;
@@ -157,6 +157,14 @@ export interface AreaMismatch extends Mismatch {
   pincodes_per_cell: Record<string, string[]> | null;
 }
 
+// ---- Demo ----------------------------------------------------------------------------
+
+export interface DemoStatus {
+  demo_mode: boolean; // true on the hosted demo: read-only, pre-computed history
+  key_days: string[];
+  last_run: { refreshed_at: string; pipeline_day: string; newest_rain_day: string | null; payouts_on_pipeline_day: number } | null;
+}
+
 /** An error with the backend's own message ("detail"), so the UI can show it. */
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -214,4 +222,6 @@ export const api = {
   rulesCompare: (signal?: AbortSignal) => get<RulesCompare>("/rules/compare", {}, signal),
   backtestPin: (pincode: string, signal?: AbortSignal) => get<Backtest>("/backtest", { pincode, threshold: 80 }, signal),
   areaMismatch: (signal?: AbortSignal) => get<AreaMismatch>("/mismatch", { threshold: 80 }, signal),
+
+  demoStatus: (signal?: AbortSignal) => get<DemoStatus>("/demo/status", {}, signal),
 };

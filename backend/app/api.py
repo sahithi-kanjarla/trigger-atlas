@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import DEMO_MODE
 from app.db import get_session
 from app.insights import imd_grid
 from app.models import Payout, Policy, Product, ReviewItem
@@ -53,6 +54,9 @@ def list_pincodes():
 def create_policy(body: PolicyCreate, session: Session = Depends(get_session)):
     """Create a policy. The PIN code must be one we fetch weather for, otherwise
     the policy could never be evaluated and would sit in review forever."""
+    if DEMO_MODE:
+        # The hosted demo is public: don't let strangers write to its database.
+        raise HTTPException(403, "The live demo is read-only. Run the project locally to add policies.")
     if session.get(Product, body.product_id) is None:
         raise HTTPException(422, f"No product with id {body.product_id}")
     known_pins = pincode_coords()

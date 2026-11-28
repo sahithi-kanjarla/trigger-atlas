@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Grid, type Layer, type Place } from "../api";
-import { DatePicker, LayerSwitch } from "../components/Controls";
+import { DatePicker, KeyDayPicker, LayerSwitch } from "../components/Controls";
 import Explainer from "../components/Explainer";
 import Legend from "../components/Legend";
 import MapView from "../components/MapView";
@@ -66,6 +66,7 @@ export default function MapPage() {
       <div className="z-20 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5">
         <SearchBox onPick={(p: Place) => goTo({ lat: p.lat, lon: p.lon, name: p.name }, 10)} />
         <DatePicker date={date} latest={latest} onChange={setDate} />
+        <KeyDayPicker date={date} onChange={setDate} />
         <LayerSwitch layer={layer} onChange={setLayer} />
       </div>
 

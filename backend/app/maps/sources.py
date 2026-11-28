@@ -5,6 +5,8 @@ Rule (same for the whole map and the click panel, so they always agree):
    (0.5 degree points; IMD for rain, Open-Meteo for temperature and cloud cover).
 2. Older rain days: straight from imdlib's cached IMD files (0.25 degree grid):
    archive/rain/<year>.grd (whole year) or realtime/rain/<date>.grd (one day).
+3. No file for that day (the hosted demo has none): the same 0.25 degree grid, saved
+   in the demo_cache table for a few key days by app/demo/build.py.
 Temperature and cloud cover exist only for the days the pipeline fetched (no files).
 Readings the validate step flagged are left out, like the payout engine does.
 """
@@ -18,6 +20,7 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.demo import store as demo_store
 from app.insights.imd_grid import LAT0, LON0, NLAT, NLON, NO_DATA, STEP
 from app.models import Reading
 from app.pipeline.validate import RAIN_MAX_MM
@@ -40,7 +43,7 @@ class Grid:
     values: np.ndarray
     step: float
     source: str      # "imd" or "open_meteo"
-    data_from: str   # "postgres" or "imd_files"
+    data_from: str   # "postgres", "imd_files" or "demo_cache"
 
 
 def _db_rows(session: Session, layer: str, day_from: date, day_to: date, near=None):
@@ -94,16 +97,22 @@ def _file_day(cache_dir: Path, day: date) -> np.ndarray | None:
     return rain
 
 
-def file_grid(day: date) -> Grid | None:
+def imd_day(session: Session, day: date) -> tuple[np.ndarray | None, str]:
+    """The full 0.25 degree IMD grid for one day and where it came from:
+    the IMD files if we have them, else the demo cache, else (None, "")."""
     rain = _file_day(_cache_dir(), day)
-    return None if rain is None else Grid(rain, STEP, "imd", "imd_files")
+    if rain is not None:
+        return rain, "imd_files"
+    rain = demo_store.rain_day(session, day)
+    return (rain, "demo_cache") if rain is not None else (None, "")
 
 
 def day_grid(session: Session, layer: str, day: date) -> Grid | None:
-    """Postgres first; for rain, fall back to the IMD files."""
+    """Postgres first; for rain, fall back to the IMD files (or the demo cache)."""
     grid = db_grid(session, layer, day)
     if grid is None and layer == "rain":
-        grid = file_grid(day)
+        rain, data_from = imd_day(session, day)
+        grid = None if rain is None else Grid(rain, STEP, "imd", data_from)
     return grid
 
 
@@ -129,7 +138,10 @@ def point_values(session: Session, layer: str, lat: float, lon: float,
         i, j = round((lat - LAT0) / STEP), round((lon - LON0) / STEP)
         for n in range((day_to - day_from).days + 1):
             day = date.fromordinal(day_from.toordinal() + n)
-            if day not in out and (rain := _file_day(_cache_dir(), day)) is not None:
+            if day in out:
+                continue
+            rain, data_from = imd_day(session, day)
+            if rain is not None:
                 value = rain[i, j]
-                out[day] = (None if np.isnan(value) else float(value), "imd_files")
+                out[day] = (None if np.isnan(value) else float(value), data_from)
     return out

@@ -43,7 +43,9 @@ export default function MapView({ overlay, selected, flyTo, onSelect, onHover }:
     let removed = false; // set when the page closes, so a late download doesn't touch a dead map
     m.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-    m.on("load", async () => {
+    // "style.load", not "load": "load" waits until every basemap tile has arrived, so a slow
+    // tile server would keep the rain overlay off the map. Our layers only need the style.
+    m.once("style.load", async () => {
       for (const id of HIDDEN_BASEMAP_LAYERS) {
         if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none");
       }

@@ -8,10 +8,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import router
 from app.db import engine
+from app.demo.api import router as demo_router
 from app.insights.api import router as insights_router
 from app.insights.api import warm_rules_compare
 from app.maps.api import router as maps_router
-
 
 
 @asynccontextmanager
@@ -30,6 +30,8 @@ app.include_router(router)
 app.include_router(insights_router)
 # Map layers (/grid), one point's weather (/weather) and city search (/places): app/maps/api.py.
 app.include_router(maps_router)
+# Is this the hosted demo, and when did its daily refresh last run? app/demo/api.py.
+app.include_router(demo_router)
 
 
 @app.get("/health")

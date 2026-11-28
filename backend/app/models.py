@@ -106,3 +106,17 @@ class ReviewItem(Base):
     date: Mapped[date_type] = mapped_column(Date)
     reason: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DemoCache(Base):
+    """Pre-computed API answers for the hosted demo, which has no IMD files (see app/demo/).
+
+    key says what the answer is, e.g. "rules_compare", "backtest:43:47" (IMD cell row 43,
+    column 47) or "rain_day:2020-10-14" (one day's full IMD grid). payload is the JSON.
+    """
+
+    __tablename__ = "demo_cache"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    payload: Mapped[dict | list] = mapped_column(JSONB)
+    built_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

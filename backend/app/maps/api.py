@@ -8,7 +8,9 @@ import requests
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.config import DEMO_MODE
 from app.db import get_session
+from app.demo.store import KEY_DAYS
 from app.insights.imd_grid import LAT0, LON0, NLAT, NLON, STEP
 from app.maps import places, sources
 from app.maps.schemas import GridOut, Place, WeatherOut
@@ -43,8 +45,14 @@ def get_grid(
     day = day or sources.latest_day(session, layer)
     grid = sources.day_grid(session, layer, day) if day else None
     if grid is None:
-        hint = ("rain is available from 2006 (cached IMD files)" if layer == "rain"
-                else "temperature and cloud cover are only stored for days the daily pipeline fetched")
+        if layer == "rain" and DEMO_MODE:
+            key_days = ", ".join(d.strftime("%d %b %Y").lstrip("0") for d in KEY_DAYS)
+            hint = (f"the live demo keeps rain maps for {key_days} and the most recent days only. "
+                    "Run the project locally for every day since 2006")
+        elif layer == "rain":
+            hint = "rain is available from 2006 (cached IMD files)"
+        else:
+            hint = "temperature and cloud cover are only stored for days the daily pipeline fetched"
         raise HTTPException(404, f"No {layer} data for {day}: {hint}")
     valid = grid.values[~np.isnan(grid.values)]
     return GridOut(
