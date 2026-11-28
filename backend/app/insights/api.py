@@ -4,9 +4,11 @@ All three are read-only. They combine validated PIN-code readings from Postgres 
 small boxes read from the cached IMD yearly files (see imd_grid.py).
 """
 from contextlib import contextmanager
+from typing import Annotated
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,7 +16,13 @@ from app.db import get_session
 from app.insights import era5_compare, imd_grid
 from app.insights.backtest import backtest
 from app.insights.mismatch import area_mismatch
-from app.insights.rules import compare_rules, load_policy_rain, own_cell_rain, policy_area_box
+from app.insights.rules import (
+    NEIGHBOUR_LEVELS_MM,
+    compare_rules,
+    load_policy_rain,
+    own_cell_rain,
+    policy_area_box,
+)
 from app.insights.schemas import BacktestOut, MismatchOut, RulesCompareOut
 from app.models import Policy
 from app.pipeline.locations import pincode_coords
@@ -129,15 +137,23 @@ def get_mismatch(
 
 
 @router.get("/rules/compare", response_model=RulesCompareOut)
-def get_rules_compare(session: Session = Depends(get_session)):
+def get_rules_compare(
+    # The limits go on each item (Field), not on Query, which would apply them to the list.
+    neighbour_level: list[Annotated[float, Field(gt=0, le=1000)]] = Query(
+        list(NEIGHBOUR_LEVELS_MM),
+        description="Levels N (mm) for the 'neighbour only counts from N mm' rule; repeat to add more",
+    ),
+    session: Session = Depends(get_session),
+):
     """Flat 80 mm vs tiered vs tiered + neighbour check vs local 1-in-5-year thresholds,
-    on every policy in the database, over 20 complete years (see rules.py)."""
+    plus one "neighbour only counts from N mm" row per N, on every policy in the
+    database, over 20 complete years (see rules.py)."""
     with _grid_errors():
         policies = load_policy_rain(session)
     if not policies:
         raise HTTPException(422, "No policies with known PIN codes to compare rules on")
     return {
-        **compare_rules(policies),
+        **compare_rules(policies, tuple(neighbour_level)),
         "how_missed_is_defined": HOW_MISSED_IS_DEFINED,
         "era5_comparison": era5_compare.compare(session),
     }

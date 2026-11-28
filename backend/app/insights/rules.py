@@ -8,6 +8,10 @@ The four rules (all pay at most once per policy per day):
 - local_1in5:       same tier shape, but each cell's first tier is its own
                     "1-in-5-year" rain level (see local_threshold), and the 120 / 150 mm
                     tiers are scaled by the same factor.
+- tiered_neighbour_at_N (one row per level N): own cell triggers at 80 mm as usual,
+                    but an adjacent cell only counts if it reaches the higher level N.
+                    A middle way between "tiered" (never look at neighbours) and
+                    "tiered_neighbour" (neighbours count from 80 mm). See neighbour_rain.
 
 HOW "MISSED" AND "EXTRA" ARE DEFINED (we have no real loss data)
 We don't know who actually suffered. So we need a yardstick for "this person really
@@ -46,6 +50,8 @@ from app.seed import FLAT_TIERS, TIERED_TIERS
 
 BASE_LEVEL_MM = 80.0  # the yardstick level, and the first tier of the flat/tiered rules
 RETURN_PERIOD_YEARS = 5
+# Levels N for the tiered_neighbour_at_N rule. 115.6 mm is where IMD's "very heavy rain" starts.
+NEIGHBOUR_LEVELS_MM = (90.0, 100.0, 110.0, 115.6, 130.0, 150.0)
 
 RULES = {
     "flat_80": "Flat: Rs 300 if own cell >= 80 mm",
@@ -85,8 +91,36 @@ def scaled_tiers(tiers: list[dict], first_level: float) -> list[dict]:
     return [{"min_rain_mm": round(t["min_rain_mm"] * factor, 1), "payout_inr": t["payout_inr"]} for t in tiers]
 
 
-def rule_payouts(rule: str, p: PolicyRain) -> pd.Series:
-    """Daily payouts (Rs) for one policy under one rule."""
+def neighbour_rain(p: PolicyRain, level_mm: float) -> pd.Series:
+    """The rain the tiered_neighbour_at_N rule pays on, for N = level_mm.
+
+    Each day: the own cell's rain, OR the wettest nearby cell's rain if that reached
+    N mm, whichever is bigger. So the own cell still triggers from 80 mm, but a
+    neighbour only counts from N mm (and then its rain sets the tier, as in
+    tiered_neighbour). wettest_nearby includes the own cell, which is harmless: if the
+    own cell is the wettest, the answer is the own cell's rain either way.
+    Missing own reading -> missing (never pay), as in the real engine.
+    """
+    counted_nearby = p.wettest_nearby.where(p.wettest_nearby >= level_mm)  # NaN below N
+    # np.fmax = element-wise max that ignores NaN (Python's max() mishandles NaN).
+    return np.fmax(p.own, counted_nearby).where(p.own.notna())
+
+
+def rule_list(neighbour_levels: tuple[float, ...] = NEIGHBOUR_LEVELS_MM) -> list[tuple[str, str, float | None]]:
+    """(rule name, description, neighbour level N or None) for every rule to compare."""
+    rules = [(name, description, None) for name, description in RULES.items()]
+    for level in neighbour_levels:
+        rules.append((f"tiered_neighbour_at_{level:g}",
+                      f"Tiered + neighbour check: own cell from 80 mm, adjacent cells only from {level:g} mm",
+                      level))
+    return rules
+
+
+def rule_payouts(rule: str, p: PolicyRain, neighbour_level: float | None = None) -> pd.Series:
+    """Daily payouts (Rs) for one policy under one rule.
+    neighbour_level is N, used only by the tiered_neighbour_at_N rules."""
+    if neighbour_level is not None:
+        return daily_payouts(neighbour_rain(p, neighbour_level), TIERED_TIERS)
     if rule == "flat_80":
         return daily_payouts(p.own, FLAT_TIERS)
     if rule == "tiered":
@@ -99,16 +133,18 @@ def rule_payouts(rule: str, p: PolicyRain) -> pd.Series:
     raise ValueError(f"unknown rule {rule}")
 
 
-def compare_rules(policies: list[PolicyRain]) -> dict:
-    """The comparison table: one row per rule. Counts are policy-days over all years."""
+def compare_rules(policies: list[PolicyRain],
+                  neighbour_levels: tuple[float, ...] = NEIGHBOUR_LEVELS_MM) -> dict:
+    """The comparison table: one row per rule (the 4 base rules, then one
+    tiered_neighbour_at_N row per N in neighbour_levels). Counts are policy-days over all years."""
     n_years = policies[0].own.index.year.nunique()
     rows = []
-    for rule, description in RULES.items():
+    for rule, description, level in rule_list(neighbour_levels):
         totals = {"payout_days": 0, "missed_days": 0, "extra_days": 0,
                   "missed_inr": 0.0, "extra_inr": 0.0, "total_inr": 0.0}
         for p in policies:
             known = p.own.notna() & p.home.notna()  # days we can judge
-            paid = rule_payouts(rule, p)[known]
+            paid = rule_payouts(rule, p, level)[known]
             should = daily_payouts(p.home, TIERED_TIERS)[known]  # yardstick payout
             missed, extra = (should > 0) & (paid == 0), (paid > 0) & (should == 0)
             totals["payout_days"] += int((paid > 0).sum())
@@ -120,6 +156,7 @@ def compare_rules(policies: list[PolicyRain]) -> dict:
         rows.append({
             "rule": rule,
             "description": description,
+            "neighbour_level_mm": level,
             **{k: round(v, 2) if isinstance(v, float) else v for k, v in totals.items()},
             "cost_per_year_per_1000_policies_inr": round(totals["total_inr"] / n_years / len(policies) * 1000),
         })

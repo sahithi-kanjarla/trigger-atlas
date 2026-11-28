@@ -82,6 +82,7 @@ class MismatchOut(BaseModel):
 class RuleRow(BaseModel):
     rule: str
     description: str
+    neighbour_level_mm: float | None  # N, only for the tiered_neighbour_at_N rules
     payout_days: int
     missed_days: int
     extra_days: int

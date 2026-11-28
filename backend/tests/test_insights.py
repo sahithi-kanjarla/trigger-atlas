@@ -16,7 +16,15 @@ import xarray as xr
 from app.insights import era5_compare, imd_grid
 from app.insights.backtest import backtest, daily_payouts
 from app.insights.mismatch import area_mismatch, mismatch_pct, pair_counts
-from app.insights.rules import PolicyRain, compare_rules, home_rain, local_threshold, scaled_tiers
+from app.insights.rules import (
+    PolicyRain,
+    compare_rules,
+    home_rain,
+    local_threshold,
+    neighbour_rain,
+    rule_payouts,
+    scaled_tiers,
+)
 from app.payout_rules import payout_amount
 from conftest import DAY, TIERS
 
@@ -146,6 +154,37 @@ def test_compare_rules_missed_and_extra():
     assert rows["local_1in5"]["payout_days"] == 2
 
 
+def test_neighbour_only_counts_from_level_n():
+    days = pd.date_range("2010-01-01", periods=5, freq="D")
+
+    def s(*v):
+        return pd.Series(v, index=days, dtype=float)
+
+    # day 1: own 85, neighbour 95  -> own triggers (Rs 300); neighbour below N=100 ignored
+    # day 2: own 50, neighbour 95  -> nothing: neighbour below N
+    # day 3: own 50, neighbour 125 -> neighbour counts and sets the tier (Rs 600)
+    # day 4: own 130 (wettest)     -> own cell's tier (Rs 600)
+    # day 5: own missing           -> never pay, even with a wet neighbour
+    policy = PolicyRain(1, "500081", own=s(85, 50, 50, 130, np.nan),
+                        wettest_nearby=s(95, 95, 125, 130, 200), home=s(0, 0, 0, 0, 0))
+    assert neighbour_rain(policy, 100).tolist()[:4] == [85, 50, 125, 130]
+    assert rule_payouts("tiered_neighbour_at_100", policy, 100).tolist() == [300, 0, 600, 600, 0]
+    # The two ends: N = 80 is the plain neighbour rule, a huge N is plain "tiered".
+    assert rule_payouts("x", policy, 80).equals(rule_payouts("tiered_neighbour", policy))
+    assert rule_payouts("x", policy, 10_000).equals(rule_payouts("tiered", policy))
+
+
+def test_compare_rules_adds_one_row_per_neighbour_level():
+    days = pd.date_range("2010-01-01", periods=2, freq="D")
+    policy = PolicyRain(1, "500081", own=pd.Series([50.0, 50.0], index=days),
+                        wettest_nearby=pd.Series([105.0, 95.0], index=days),
+                        home=pd.Series([50.0, 50.0], index=days))
+    rows = {r["rule"]: r for r in compare_rules([policy], neighbour_levels=(90, 100, 115.6))["rules"]}
+    assert rows["tiered_neighbour_at_115.6"]["neighbour_level_mm"] == 115.6
+    assert [rows[f"tiered_neighbour_at_{n}"]["extra_days"] for n in ("90", "100", "115.6")] == [2, 1, 0]
+    assert rows["tiered"]["neighbour_level_mm"] is None
+
+
 # ---- ERA5 comparison (database) ----------------------------------------------------
 
 
@@ -237,11 +276,14 @@ def test_rules_compare_endpoint_uses_policies_and_readings(fake_cache, client, m
     # 500081's own-cell readings (Postgres) for two days; other days count as unjudged.
     add_reading("500081", 0.0, day=pd.Timestamp("2008-07-18").date())
     add_reading("500081", 95.0, day=pd.Timestamp("2008-07-19").date())
-    response = client.get("/rules/compare")
+    response = client.get("/rules/compare", params={"neighbour_level": [100, 115.6]})
     assert response.status_code == 200
     body = response.json()
     assert body["policies"] == 1
-    assert {r["rule"] for r in body["rules"]} == {"flat_80", "tiered", "tiered_neighbour", "local_1in5"}
+    assert [r["rule"] for r in body["rules"]] == [
+        "flat_80", "tiered", "tiered_neighbour", "local_1in5",
+        "tiered_neighbour_at_100", "tiered_neighbour_at_115.6",
+    ]
     assert "no real loss data" in body["how_missed_is_defined"]
     assert body["era5_comparison"] is None
     tiered = next(r for r in body["rules"] if r["rule"] == "tiered")

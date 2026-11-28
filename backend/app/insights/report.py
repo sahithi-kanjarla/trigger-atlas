@@ -29,8 +29,10 @@ def main() -> None:
           f"{rules['first_year']}-{rules['last_year']} ({rules['years']} years) ===")
     print(f"Yardstick (home-rain estimate >= 80 mm): {rules['yardstick_payout_days']} policy-days")
     table = pd.DataFrame(rules["rules"]).set_index("rule")[
-        ["payout_days", "missed_days", "extra_days", "cost_per_year_per_1000_policies_inr"]
-    ].rename(columns={"cost_per_year_per_1000_policies_inr": "cost/yr per 1,000 (Rs)"})
+        ["neighbour_level_mm", "payout_days", "missed_days", "extra_days", "cost_per_year_per_1000_policies_inr"]
+    ].rename(columns={"neighbour_level_mm": "neighbour N (mm)",
+                      "cost_per_year_per_1000_policies_inr": "cost/yr per 1,000 (Rs)"})
+    table["neighbour N (mm)"] = table["neighbour N (mm)"].map(lambda n: "-" if pd.isna(n) else f"{n:g}")
     print(table.to_string())
 
     print("\n=== Backtest per PIN (tiered product, own IMD cell) ===")
