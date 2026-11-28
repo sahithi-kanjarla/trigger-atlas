@@ -1,4 +1,4 @@
-"""Daily Trigger Atlas pipeline: fetch weather -> validate -> (payouts) -> (insights).
+"""Daily Trigger Atlas pipeline: fetch weather -> validate -> payouts -> (insights).
 
 Airflow only ORCHESTRATES here: when to run, in what order, and what to do on failure.
 The real work is plain Python commands in backend/app/pipeline/, which you can also run
@@ -68,16 +68,16 @@ def daily_trigger_atlas():
 
     validate = pipeline_step("validate", f"validate --date {TARGET_DATE}")
 
-    @task
-    def evaluate_policies():
-        print("TODO (next phase): record payouts (idempotent) and queue reviews")
+    # Pays on IMD readings marked 'ok'; missing/flagged ones go to the review queue.
+    # Safe to retry or re-run: a policy is never paid twice for the same day.
+    evaluate_policies = pipeline_step("evaluate_policies", f"evaluate_policies --date {TARGET_DATE}")
 
     @task
     def refresh_insights():
         print("TODO (later phase): recompute rule-comparison stats")
 
     # >> sets the order: each step runs only after the previous one succeeds.
-    fetch_weather >> validate >> evaluate_policies() >> refresh_insights()
+    fetch_weather >> validate >> evaluate_policies >> refresh_insights()
 
 
 daily_trigger_atlas()

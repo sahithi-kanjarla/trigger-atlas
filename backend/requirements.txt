@@ -16,3 +16,5 @@ xarray==2026.9.0
 requests==2.34.2
 # Test runner
 pytest==9.2.0
+# HTTP client that FastAPI's TestClient is built on (used only by the API tests)
+httpx==0.28.1

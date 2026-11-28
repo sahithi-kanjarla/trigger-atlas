@@ -3,9 +3,12 @@ from fastapi import FastAPI, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api import router
 from app.db import engine
 
 app = FastAPI(title="Trigger Atlas API")
+# Policies, payouts, review queue and replay live in app/api.py.
+app.include_router(router)
 
 
 @app.get("/health")

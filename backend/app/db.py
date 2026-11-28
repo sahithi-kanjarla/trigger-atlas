@@ -17,5 +17,12 @@ engine = create_engine(
 SessionLocal = sessionmaker(bind=engine)
 
 
+def get_session():
+    """FastAPI dependency: one session per request, always closed afterwards.
+    Tests replace it with a session on the test database (see tests/conftest.py)."""
+    with SessionLocal() as session:
+        yield session
+
+
 class Base(DeclarativeBase):
     """Parent class for all table models in models.py."""
