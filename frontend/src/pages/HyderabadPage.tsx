@@ -1,6 +1,6 @@
 // The Hyderabad page. It opens on the 2020 floods and says, in one sentence, what the
-// engine would have done that day. Below: the map, who would have been paid, and then
-// "behind the scenes": what the daily pipeline actually recorded, and the policy list.
+// engine would have done that day. Below: the map beside who would have been paid, then a
+// collapsed "behind the scenes": what the daily pipeline actually recorded, and the policy list.
 
 import { useMemo, useState } from "react";
 import { api, type PayoutRow, type Policy, type Product, type Replay, type ReplayRow, type ReviewRow } from "../api";
@@ -8,7 +8,7 @@ import { DatePicker } from "../components/Controls";
 import HyderabadMap, { type PinStatus } from "../components/HyderabadMap";
 import InfoTip from "../components/InfoTip";
 import PolicyForm from "../components/PolicyForm";
-import { Badge, Card, CardTitle, ErrorText, FiredBadge, Page, Skeleton } from "../components/ui";
+import { Badge, ErrorText, FiredBadge, Page, Section, ShowMore, Skeleton, SubTitle } from "../components/ui";
 import { rupees, shortDate } from "../lib/format";
 import { activeOn, FLOOD_DAY, tierText } from "../lib/policy";
 import { useLoad, type Load } from "../lib/useLoad";
@@ -45,50 +45,46 @@ export default function HyderabadPage() {
   const pinArea = useMemo(() => Object.fromEntries((pincodes?.data ?? []).map((p) => [p.pincode, p.area])), [pincodes]);
   const allWhatIf = !!replay?.data && replay.data.results.every((r) => !r.active_on_date);
 
+  const summary = replay?.data?.summary;
+  const chip = (active: boolean) =>
+    `inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium transition-colors ${
+      active ? "border-brand bg-brand/10 text-brand" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900"
+    }`;
+
   return (
     <Page>
       {/* The headline: one sentence about the chosen day. */}
-      <div className="max-w-3xl">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand">Hyderabad · replay a real day</p>
-        <h1 className="mt-2 text-[24px] font-semibold leading-snug tracking-tight text-slate-900 sm:text-[30px]">
+      <header className="max-w-4xl">
+        <h1 className="text-[28px] font-semibold leading-[1.2] tracking-tight text-slate-900 sm:text-[40px]">
           {!replay ? <span className="text-slate-300">Loading {shortDate(day)}…</span>
             : replay.error ? shortDate(day)
             : <Headline r={replay.data!} />}
         </h1>
-        <p className="mt-2 text-[15px] text-slate-600">
+        <p className="mt-4 text-base leading-relaxed text-slate-600">
           {allWhatIf && "The sample policies start in 2026, so this shows what they would have paid. "}
           Pick any day since 2006 to see who would have been paid.
         </p>
-      </div>
+      </header>
 
-      <div className="mb-5 mt-5 flex flex-wrap items-center gap-2">
+      <div className="mt-8 flex flex-wrap items-center gap-2">
         <DatePicker date={day} latest={latest?.data} onChange={setDay} />
-        <button
-          onClick={() => setDay(FLOOD_DAY)}
-          className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors ${
-            day === FLOOD_DAY ? "border-brand bg-brand text-white" : "border-brand/40 bg-brand/5 text-brand hover:bg-brand/10"
-          }`}
-        >
-          <span aria-hidden>☔</span> 2020 floods
-        </button>
-        {latest?.data && day !== latest.data && (
-          <button onClick={() => setDay(latest.data!)} className="h-10 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100">
-            Latest day
-          </button>
+        <button onClick={() => setDay(FLOOD_DAY)} className={chip(day === FLOOD_DAY)}>14 Oct 2020 flood</button>
+        {latest?.data && (
+          <button onClick={() => setDay(latest.data!)} className={chip(day === latest.data)}>Latest day</button>
         )}
       </div>
 
-      {replay?.error && <div className="mb-5"><ErrorText text={replay.error} /></div>}
+      {replay?.error && <div className="mt-6"><ErrorText text={replay.error} /></div>}
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        {/* Map */}
-        <Card className="overflow-hidden !p-0 lg:col-span-3">
-          <div className="relative h-[340px] sm:h-[480px]">
+      {/* Map (about 60%) and the list (about 40%), the same height; stacked on a phone. */}
+      <div className="mt-8 grid gap-8 lg:h-[560px] lg:grid-cols-[3fr_2fr]">
+        <div className="flex min-w-0 flex-col">
+          <div className="relative h-[340px] overflow-hidden rounded-xl border border-slate-200 sm:h-[440px] lg:h-auto lg:flex-1">
             {pincodes?.error ? <div className="p-5"><ErrorText text={pincodes.error} /></div> : (
               <HyderabadMap pincodes={pincodes?.data ?? []} status={status} selectedPin={selectedPin} onSelectPin={setSelectedPin} />
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-slate-500">
             <span className="flex items-center gap-1.5"><Dot color="bg-fired" /> would be paid</span>
             <span className="flex items-center gap-1.5"><Dot color="bg-brand" /> not paid</span>
             <span className="flex items-center gap-1.5">
@@ -96,42 +92,51 @@ export default function HyderabadPage() {
               <InfoTip text="IMD measures one rain number per 25 km square. Every PIN code inside a square gets the same number, so the same payout, even if the downpour only hit one corner." />
             </span>
           </div>
-        </Card>
+        </div>
 
-        {/* Who would have been paid */}
-        <Card className="lg:col-span-2">
-          <CardTitle
-            title="Who would have been paid"
-            tip="A dry run: every sample policy is checked against that day's IMD rain, exactly as the daily job would. Nothing is saved."
-            right={selectedPin && <button onClick={() => setSelectedPin(null)} className="text-sm font-medium text-brand hover:underline">Show all</button>}
-          />
-          {!replay ? <Skeleton h="h-80" /> : replay.error ? <ErrorText text={replay.error} /> : (
-            <ResultList rows={replay.data!.results} pinArea={pinArea} selectedPin={selectedPin} onSelectPin={setSelectedPin} showWhatIf={!allWhatIf} />
-          )}
-        </Card>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <div className="flex items-baseline justify-between gap-3 border-b border-slate-200 pb-3">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Who would have been paid
+              <InfoTip text="A dry run: every sample policy is checked against that day's IMD rain, exactly as the daily job would. Nothing is saved." />
+            </h2>
+            {selectedPin
+              ? <button onClick={() => setSelectedPin(null)} className="text-sm font-medium text-brand hover:text-brand-dark">Show all</button>
+              : summary && <span className="text-[13px] text-slate-500">{summary.would_pay} of {summary.policies} paid</span>}
+          </div>
+          <div className="min-h-0 flex-1 lg:overflow-y-auto">
+            {!replay ? <div className="pt-4"><Skeleton h="h-80" /></div> : replay.error ? <div className="pt-4"><ErrorText text={replay.error} /></div> : (
+              <ResultList rows={replay.data!.results} pinArea={pinArea} selectedPin={selectedPin} onSelectPin={setSelectedPin} showWhatIf={!allWhatIf} />
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Behind the scenes */}
-      <h2 className="mb-3 mt-10 text-sm font-semibold text-slate-900">Behind the scenes</h2>
-      <div className="grid gap-5 lg:grid-cols-5">
-        <Card className="lg:col-span-2">
-          <CardTitle
-            title={`Recorded on ${shortDate(day)}`}
-            tip="What the daily job actually saved for this day: real recorded payouts (at most one per policy per day), and readings held back for a person to check instead of paying."
-          />
-          <Recorded payouts={payouts} review={review} pinArea={pinArea} />
-        </Card>
+      {/* Behind the scenes: collapsed, for people who want to see the machinery. */}
+      <Section
+        title="Behind the scenes"
+        intro="What the daily pipeline actually saved for this day, and the sample policies it checks."
+        className="border-t border-slate-200 pt-12 sm:pt-16"
+      >
+        <ShowMore label="Show pipeline and policies" hideLabel="Hide pipeline and policies">
+          <SubTitle tip="Every morning one Airflow job runs these four steps. It saves real recorded payouts (at most one per policy per day) and holds back doubtful readings for a person to check instead of paying.">
+            Recorded on {shortDate(day)}
+          </SubTitle>
+          <Pipeline />
+          <div className="mt-4 max-w-2xl">
+            <Recorded payouts={payouts} review={review} pinArea={pinArea} />
+          </div>
 
-        <Card className="lg:col-span-3">
-          <CardTitle
-            title="Sample policies"
-            tip="Fictional people on real Hyderabad PIN codes. The terms follow public weather-insurance products: a fixed amount on a heavy-rain day."
-            right={!adding && products?.data && pincodes?.data && (
-              <button onClick={() => setAdding(true)} className="h-9 rounded-lg bg-brand px-3.5 text-sm font-semibold text-white hover:bg-brand-dark">+ Add policy</button>
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-3">
+            <SubTitle tip="Fictional people on real Hyderabad PIN codes. The terms follow public weather-insurance products: a fixed amount on a heavy-rain day.">
+              Sample policies
+            </SubTitle>
+            {!adding && products?.data && pincodes?.data && (
+              <button onClick={() => setAdding(true)} className="mb-3 h-9 rounded-lg border border-slate-300 px-3.5 text-sm font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-50">+ Add policy</button>
             )}
-          />
+          </div>
           {adding && products?.data && pincodes?.data && (
-            <div className="mb-4">
+            <div className="mb-6">
               <PolicyForm
                 pincodes={pincodes.data}
                 products={products.data}
@@ -143,9 +148,24 @@ export default function HyderabadPage() {
           {!policies ? <Skeleton h="h-64" /> : policies.error ? <ErrorText text={policies.error} /> : (
             <PolicyTable policies={policies.data!} products={products?.data ?? []} pinArea={pinArea} today={latest?.data} />
           )}
-        </Card>
-      </div>
+        </ShowMore>
+      </Section>
     </Page>
+  );
+}
+
+/** The four daily pipeline steps, in order. */
+function Pipeline() {
+  const steps = ["fetch_weather", "validate", "evaluate_policies", "refresh_insights"];
+  return (
+    <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+      {steps.map((t, k) => (
+        <li key={t} className="flex items-center gap-1.5">
+          <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-slate-700">{t}</span>
+          {k < steps.length - 1 && <span className="text-slate-400">→</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -213,11 +233,11 @@ function ResultList({ rows, pinArea, selectedPin, onSelectPin, showWhatIf }: {
 }) {
   const shown = selectedPin ? rows.filter((r) => r.pincode === selectedPin) : rows;
   return (
-    <ul className="-mx-2 divide-y divide-slate-100 text-sm">
+    <ul className="divide-y divide-slate-100 text-sm">
       {shown.map((r) => (
         <li key={r.policy_id}>
           <button onClick={() => onSelectPin(r.pincode === selectedPin ? null : r.pincode)}
-            className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50">
+            className="flex w-full items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-50/80">
             <span className="min-w-0">
               <span className="font-medium text-slate-900">{r.holder_name}</span>
               {showWhatIf && !r.active_on_date && <span className="ml-1.5"><Badge tone="amber" title="This policy wasn't active on this day">what if</Badge></span>}
@@ -238,15 +258,15 @@ function ResultList({ rows, pinArea, selectedPin, onSelectPin, showWhatIf }: {
 function PolicyTable({ policies, products, pinArea, today }: { policies: Policy[]; products: Product[]; pinArea: Record<string, string>; today?: string }) {
   const productById = Object.fromEntries(products.map((p) => [p.id, p]));
   return (
-    <div className="-mx-5 overflow-x-auto sm:-mx-6">
+    <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-y border-slate-100 bg-slate-50 text-xs text-slate-500">
+        <thead className="border-b border-slate-200 text-[13px] text-slate-500">
           <tr>
-            <th className="px-5 py-2 font-medium sm:px-6">Policyholder</th>
+            <th className="py-2 pr-3 font-medium">Policyholder</th>
             <th className="px-3 py-2 font-medium">PIN code</th>
             <th className="px-3 py-2 font-medium">Cover <InfoTip text="Flat: ₹300 on any day with 80 mm or more. Stepped: ₹300 from 80 mm, ₹600 from 120 mm, ₹1,000 from 150 mm." /></th>
             <th className="px-3 py-2 font-medium">Dates</th>
-            <th className="px-5 py-2 text-right font-medium sm:px-6">Premium</th>
+            <th className="py-2 text-right font-medium">Premium</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -254,7 +274,7 @@ function PolicyTable({ policies, products, pinArea, today }: { policies: Policy[
             const product = productById[p.product_id];
             return (
               <tr key={p.id}>
-                <td className="px-5 py-2.5 sm:px-6">
+                <td className="py-2.5 pr-3">
                   <div className="font-medium text-slate-900">{p.holder_name}</div>
                   <div className="text-xs text-slate-500">{p.role}</div>
                 </td>
@@ -266,7 +286,7 @@ function PolicyTable({ policies, products, pinArea, today }: { policies: Policy[
                   {shortDate(p.start_date)} – {shortDate(p.end_date)}
                   {today && <span className="ml-2">{activeOn(p, today) ? <Badge tone="blue">active</Badge> : <Badge>{p.start_date > today ? "starts later" : "ended"}</Badge>}</span>}
                 </td>
-                <td className="px-5 py-2.5 text-right tabular-nums text-slate-900 sm:px-6">{rupees(p.premium)}</td>
+                <td className="py-2.5 text-right tabular-nums text-slate-900">{rupees(p.premium)}</td>
               </tr>
             );
           })}

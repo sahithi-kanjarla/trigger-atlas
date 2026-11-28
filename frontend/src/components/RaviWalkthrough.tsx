@@ -1,8 +1,7 @@
-// "Meet Ravi": five short steps following one sample policy through a real rainy day
+// "Meet Ravi": a five-step timeline following one sample policy through a real rainy day
 // (IMD day 14 Oct 2020, the Hyderabad floods) to a recorded payout.
 // The rain and payout numbers come live from GET /replay, not from this file.
 
-import { useState } from "react";
 import { api, type ReplayRow } from "../api";
 import { rupees } from "../lib/format";
 import { FLOOD_DAY } from "../lib/policy";
@@ -17,7 +16,6 @@ const TIERS = [
 ];
 
 export default function RaviWalkthrough() {
-  const [step, setStep] = useState(0);
   const replay = useLoad((s) => api.replay(FLOOD_DAY, s), []);
   const ravi: ReplayRow | undefined = replay?.data?.results.find((r) => r.pincode === RAVI_PIN && r.holder_name.startsWith("Ravi"));
   // How many other sample PINs read their rain from the same IMD cell as Ravi's.
@@ -75,11 +73,11 @@ export default function RaviWalkthrough() {
         </>
       ),
       picture: (
-        <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+        <ol className="flex flex-col items-start gap-1 text-xs font-medium">
           {["fetch_weather", "validate", "evaluate_policies", "refresh_insights"].map((t, k) => (
-            <li key={t} className="flex items-center gap-1.5">
+            <li key={t} className="flex flex-col items-start gap-1">
               <span className="rounded-md bg-brand/10 px-2 py-1 font-mono text-brand">{t}</span>
-              {k < 3 && <span className="text-slate-400">→</span>}
+              {k < 3 && <span className="pl-3 text-slate-400" aria-hidden>↓</span>}
             </li>
           ))}
         </ol>
@@ -118,38 +116,28 @@ export default function RaviWalkthrough() {
     },
   ];
 
-  const s = steps[step];
+  // A vertical timeline: a numbered dot per step on a thin line, the words on the left,
+  // the picture on the right (below the words on a phone).
   return (
     <div>
-      {/* Step dots */}
-      <ol className="mb-5 flex gap-1.5" aria-label="Steps">
+      <ol>
         {steps.map((st, k) => (
-          <li key={st.title} className="flex-1">
-            <button onClick={() => setStep(k)} aria-label={`Step ${k + 1}: ${st.title}`} aria-current={k === step ? "step" : undefined}
-              className={`h-1.5 w-full rounded-full transition-colors ${k <= step ? "bg-brand" : "bg-slate-200 hover:bg-slate-300"}`} />
+          <li key={st.title} className="relative grid grid-cols-[2.5rem_1fr] gap-x-4 pb-12 last:pb-0 sm:gap-x-6">
+            {k < steps.length - 1 && <span className="absolute bottom-0 left-5 top-10 w-px bg-slate-200" aria-hidden />}
+            <span className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-semibold text-brand">
+              {k + 1}
+            </span>
+            <div className="grid min-w-0 gap-6 pt-1.5 md:grid-cols-2 md:gap-10">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900">{st.title}</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">{st.body}</p>
+              </div>
+              <div className="flex min-w-0 md:justify-start">{st.picture}</div>
+            </div>
           </li>
         ))}
       </ol>
-
-      <div className="grid min-h-[230px] items-center gap-6 sm:grid-cols-2">
-        <div>
-          <p className="text-xs font-semibold text-brand">Step {step + 1} of {steps.length}</p>
-          <h3 className="mt-1 text-lg font-semibold text-slate-900">{s.title}</h3>
-          <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{s.body}</p>
-        </div>
-        <div className="flex justify-center rounded-xl bg-slate-50/60 p-5 sm:justify-start">{s.picture}</div>
-      </div>
-
-      <div className="mt-5 flex items-center justify-between">
-        <button onClick={() => setStep(step - 1)} disabled={step === 0} className="h-10 rounded-lg px-4 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-30">
-          ← Back
-        </button>
-        {step < steps.length - 1 ? (
-          <button onClick={() => setStep(step + 1)} className="h-10 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark">Next →</button>
-        ) : (
-          <a href="#/hyderabad" className="flex h-10 items-center rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark">Replay any day yourself →</a>
-        )}
-      </div>
+      <a href="#/hyderabad" className="ml-14 mt-10 inline-flex text-sm font-medium text-brand hover:text-brand-dark sm:ml-16">Replay any day yourself →</a>
     </div>
   );
 }

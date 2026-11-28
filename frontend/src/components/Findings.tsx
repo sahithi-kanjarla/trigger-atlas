@@ -41,98 +41,85 @@ export default function Findings({ compare: given, mismatch: givenMismatch }: {
   const rules = compare?.data ? keyRules(compare.data) : null;
   const era5 = compare?.data?.era5_comparison;
 
+  const imd = era5?.median_imd_mm_on_imd_heavy_days ?? null;
+  const model = era5?.median_era5_mm_on_imd_heavy_days ?? null;
+  const maxTimes = rules ? rules.times(rules.anyNeighbour.cost_per_year_per_1000_policies_inr) : 1;
+
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-3 md:gap-5">
       <FindingCard
-        n={1}
         title="Rain is very local"
         number={pct == null ? null : `${Math.round(pct)}%`}
-        numberLabel="of heavy-rain days hit only one of two neighbouring areas"
+        label="of heavy-rain days hit only one of two neighbouring areas"
+        tip={`On 9 Oct 2022, ${WET.area} got ${wet === null ? "…" : Math.round(wet)} mm of rain. ${DRY.area}, about 5 km away, got ${dry === null ? "…" : Math.round(dry)} mm. A rider in one area gets paid and a rider in the other doesn't.`}
         picture={wet !== null && dry !== null && (
-          <div className="grid grid-cols-2 gap-1.5 text-center">
+          <div className="grid grid-cols-2 gap-1.5">
             <RainSquare mm={wet} place={WET.area} />
             <RainSquare mm={dry} place={DRY.area} />
           </div>
         )}
-      >
-        On 9 Oct 2022, {WET.area} got {wet === null ? "…" : Math.round(wet)} mm of rain. {DRY.area}, about 5 km away,
-        got {dry === null ? "…" : Math.round(dry)} mm. A rider in one area gets paid and a rider in the other doesn't.
-      </FindingCard>
+      />
 
       <FindingCard
-        n={2}
         title="A simple fix"
         number={rules ? `${rules.own.missed_days} → ${rules.chosen.missed_days}` : null}
-        numberLabel="missed payouts"
-        tip="A missed payout: rain at the person's own address was probably 80 mm or more, but their policy paid nothing. Counted over 15 sample policies and 20 years."
+        label={rules ? `missed payouts if a neighbour's ${CHOSEN_N} mm also counts, for ${rules.times(rules.chosen.cost_per_year_per_1000_policies_inr).toFixed(1)}× the cost` : "missed payouts"}
+        tip={`A missed payout: rain at the person's own address was probably 80 mm or more, but their policy paid nothing. Counted over 15 sample policies and 20 years. Counting any rain next door would cost ${Math.round(maxTimes)}× as much.`}
         picture={rules && (
-          <div className="space-y-1.5 text-xs">
-            <CostBar label="Own area only" x={1} max={rules.times(rules.anyNeighbour.cost_per_year_per_1000_policies_inr)} />
-            <CostBar label={`Neighbour from ${CHOSEN_N} mm`} x={rules.times(rules.chosen.cost_per_year_per_1000_policies_inr)} max={rules.times(rules.anyNeighbour.cost_per_year_per_1000_policies_inr)} strong />
-            <CostBar label="Any neighbour" x={rules.times(rules.anyNeighbour.cost_per_year_per_1000_policies_inr)} max={rules.times(rules.anyNeighbour.cost_per_year_per_1000_policies_inr)} />
-            <p className="pt-0.5 text-[11px] text-slate-500">Cost compared with paying on your own area only</p>
+          <div className="space-y-1.5 text-[12px]">
+            <CostBar label="Own area only" x={1} max={maxTimes} />
+            <CostBar label={`Neighbour ${CHOSEN_N} mm`} x={rules.times(rules.chosen.cost_per_year_per_1000_policies_inr)} max={maxTimes} strong />
+            <CostBar label="Any neighbour" x={maxTimes} max={maxTimes} />
           </div>
         )}
-      >
-        {rules ? (
-          <>Also pay when a neighbouring area gets {CHOSEN_N} mm or more. Missed payouts drop from {rules.own.missed_days} to{" "}
-          {rules.chosen.missed_days}, for about {rules.times(rules.chosen.cost_per_year_per_1000_policies_inr).toFixed(1)}× the cost.
-          Counting any rain next door would cost {Math.round(rules.times(rules.anyNeighbour.cost_per_year_per_1000_policies_inr))}×.</>
-        ) : "Comparing ways to decide who gets paid…"}
-      </FindingCard>
+      />
 
       <FindingCard
-        n={3}
         title="The data source matters"
-        number={era5?.median_imd_mm_on_imd_heavy_days != null && era5.median_era5_mm_on_imd_heavy_days != null
-          ? `${Math.round(era5.median_imd_mm_on_imd_heavy_days)} vs ${Math.round(era5.median_era5_mm_on_imd_heavy_days)} mm` : null}
-        numberLabel="rain on the same heavy days, by source"
-        tip="IMD builds its rain map from thousands of rain gauges in India. ERA5 is a global computer weather model, widely used and free, but it smooths out short, local downpours."
-        picture={era5?.median_imd_mm_on_imd_heavy_days != null && era5.median_era5_mm_on_imd_heavy_days != null && (
-          <div className="flex h-20 items-end gap-3">
-            <SourceBar label="IMD gauges" mm={era5.median_imd_mm_on_imd_heavy_days} max={era5.median_imd_mm_on_imd_heavy_days} strong />
-            <SourceBar label="ERA5 model" mm={era5.median_era5_mm_on_imd_heavy_days} max={era5.median_imd_mm_on_imd_heavy_days} />
+        number={imd !== null && model !== null ? `${Math.round(imd)} vs ${Math.round(model)} mm` : null}
+        label="rain on the same heavy days: IMD rain gauges vs the ERA5 weather model"
+        tip="IMD builds its rain map from thousands of rain gauges in India. ERA5 is a global computer weather model, widely used and free, but it smooths out short, local downpours. Pay on ERA5 and heavy-rain days get missed."
+        picture={imd !== null && model !== null && (
+          <div className="space-y-1.5 text-[12px]">
+            <SourceBar label="IMD gauges" mm={imd} max={imd} strong />
+            <SourceBar label="ERA5 model" mm={model} max={imd} />
           </div>
         )}
-      >
-        On the heaviest days in India's official rain-gauge data (IMD), a popular global weather model saw only about a
-        quarter of the rain. Pay on the wrong source and heavy-rain days get missed.
-      </FindingCard>
+      />
     </div>
   );
 }
 
-function FindingCard({ n, title, number, numberLabel, tip, picture, children }: {
-  n: number; title: string; number: string | null; numberLabel: string; tip?: string; picture: ReactNode; children: ReactNode;
+function FindingCard({ title, number, label, tip, picture }: {
+  title: string; number: string | null; label: string; tip?: string; picture: ReactNode;
 }) {
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wider text-brand">{n} · {title}</p>
+    <article className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-6">
+      <p className="text-[13px] font-medium text-slate-500">{title}</p>
       <div className="mt-3">
         {number === null ? <Skeleton h="h-10 w-32" /> : (
-          <p className="text-[34px] font-semibold leading-none tracking-tight tabular-nums text-slate-900">{number}</p>
+          <p className="text-[36px] font-semibold leading-none tracking-tight tabular-nums text-slate-900">{number}</p>
         )}
-        <p className="mt-1.5 text-sm text-slate-500">
-          {numberLabel}
+        <p className="mt-2 text-sm leading-snug text-slate-600">
+          {label}
           {tip && <InfoTip text={tip} />}
         </p>
       </div>
-      <div className="mt-4">{picture || <Skeleton h="h-20" />}</div>
-      <p className="mt-4 text-sm leading-relaxed text-slate-600">{children}</p>
+      <div className="mt-auto pt-5">{picture || <Skeleton h="h-14" />}</div>
     </article>
   );
 }
 
-/** One area's rain as a coloured square: darker blue = more rain (same scale idea as the map). */
+/** One area's rain as a small coloured tile: darker blue = more rain (same scale idea as the map). */
 function RainSquare({ mm, place }: { mm: number; place: string }) {
   const heavy = mm >= 80;
   return (
-    <div className={`rounded-lg px-2 py-3 ${heavy ? "bg-blue-700 text-white" : "bg-sky-100 text-slate-800"}`}>
-      <div className="text-lg font-semibold tabular-nums">{Math.round(mm)} mm</div>
-      <div className={`text-[11px] ${heavy ? "text-blue-100" : "text-slate-500"}`}>{place}</div>
-      <div className="mt-1 text-[11px] font-semibold">
-        {heavy ? <span className="rounded-full bg-white px-1.5 py-0.5 text-fired">● Paid</span> : <span className="text-slate-500">Not paid</span>}
+    <div className={`rounded-md px-2.5 py-2 text-[12px] ${heavy ? "bg-blue-700 text-white" : "bg-sky-100 text-slate-700"}`}>
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="text-sm font-semibold tabular-nums">{Math.round(mm)} mm</span>
+        {heavy ? <span className="rounded-full bg-white px-1.5 font-semibold text-fired">● Paid</span> : <span className="text-slate-500">Not paid</span>}
       </div>
+      <div className={heavy ? "text-blue-100" : "text-slate-500"}>{place}</div>
     </div>
   );
 }
@@ -140,23 +127,23 @@ function RainSquare({ mm, place }: { mm: number; place: string }) {
 function CostBar({ label, x, max, strong = false }: { label: string; x: number; max: number; strong?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <span className={`w-32 shrink-0 ${strong ? "font-semibold text-slate-900" : "text-slate-600"}`}>{label}</span>
-      <div className="h-2 flex-1 rounded-full bg-slate-100">
-        <div className={`h-2 rounded-full ${strong ? "bg-brand" : "bg-brand/35"}`} style={{ width: `${(x / max) * 100}%` }} />
+      <span className={`w-28 shrink-0 ${strong ? "font-semibold text-slate-900" : "text-slate-500"}`}>{label}</span>
+      <div className="h-1.5 flex-1 rounded-full bg-slate-100">
+        <div className={`h-1.5 rounded-full ${strong ? "bg-brand" : "bg-slate-300"}`} style={{ width: `${(x / max) * 100}%` }} />
       </div>
-      <span className="w-9 text-right tabular-nums text-slate-700">{x.toFixed(1)}×</span>
+      <span className="w-8 text-right tabular-nums text-slate-600">{x.toFixed(1)}×</span>
     </div>
   );
 }
 
 function SourceBar({ label, mm, max, strong = false }: { label: string; mm: number; max: number; strong?: boolean }) {
   return (
-    <div className="flex h-full flex-1 items-end gap-2">
-      <div className={`w-8 rounded-t ${strong ? "bg-blue-700" : "bg-sky-300"}`} style={{ height: `${Math.max(6, (mm / max) * 100)}%` }} />
-      <div className="pb-0.5 text-xs leading-tight">
-        <div className="font-semibold tabular-nums text-slate-900">{Math.round(mm)} mm</div>
-        <div className="text-slate-500">{label}</div>
+    <div className="flex items-center gap-2">
+      <span className={`w-20 shrink-0 ${strong ? "font-semibold text-slate-900" : "text-slate-500"}`}>{label}</span>
+      <div className="h-1.5 flex-1 rounded-full bg-slate-100">
+        <div className={`h-1.5 rounded-full ${strong ? "bg-brand" : "bg-slate-300"}`} style={{ width: `${Math.max(4, (mm / max) * 100)}%` }} />
       </div>
+      <span className="w-12 text-right tabular-nums text-slate-600">{Math.round(mm)} mm</span>
     </div>
   );
 }
