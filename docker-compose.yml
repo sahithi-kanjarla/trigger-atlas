@@ -77,7 +77,7 @@ services:
       backend:
         condition: service_started
 
-  # The React app (Vite dev server). Open http://localhost:5173
+  # The React app (Vite dev server). Open http://localhost:4000
   frontend:
     build: ./frontend
     environment:
@@ -86,7 +86,8 @@ services:
       # Watch files by polling: Docker on Windows doesn't forward file-change events.
       VITE_POLLING: "1"
     ports:
-      - "5173:5173"
+      # Host port 4000 -> Vite inside the container on 5173.
+      - "4000:5173"
     volumes:
       # Mount the code for hot reload...
       - ./frontend:/app
