@@ -77,6 +77,25 @@ services:
       backend:
         condition: service_started
 
+  # The React app (Vite dev server). Open http://localhost:5173
+  frontend:
+    build: ./frontend
+    environment:
+      # Vite forwards /api/... to FastAPI inside the Docker network (see frontend/vite.config.ts).
+      API_TARGET: http://backend:8000
+      # Watch files by polling: Docker on Windows doesn't forward file-change events.
+      VITE_POLLING: "1"
+    ports:
+      - "5173:5173"
+    volumes:
+      # Mount the code for hot reload...
+      - ./frontend:/app
+      # ...but keep the container's own (Linux) node_modules instead of your PC's.
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_started
+
 volumes:
   pgdata:
   imd_cache:
