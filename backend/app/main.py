@@ -5,10 +5,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import router
 from app.db import engine
+from app.insights.api import router as insights_router
 
 app = FastAPI(title="Trigger Atlas API")
 # Policies, payouts, review queue and replay live in app/api.py.
 app.include_router(router)
+# Backtest, neighbour mismatch and rule comparison live in app/insights/api.py.
+app.include_router(insights_router)
 
 
 @app.get("/health")

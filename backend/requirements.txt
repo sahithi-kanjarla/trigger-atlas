@@ -10,6 +10,11 @@ alembic==1.14.0
 psycopg[binary]==3.2.3
 # Downloads, caches and reads IMD's official gridded rainfall files (brings numpy/pandas too)
 imdlib==0.4.0
+# Tables and time series for the insights statistics (group by year, counts, pivots).
+# Already installed by imdlib; pinned here because our own code now imports it directly.
+pandas==3.1.1
+# Fast arrays; used to read just a few cells of IMD's yearly files (numpy.memmap)
+numpy==2.4.6
 # Labelled multi-dimensional arrays (time x lat x lon); imdlib returns its data in this form
 xarray==2026.9.0
 # HTTP client for calling the Open-Meteo API
