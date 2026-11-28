@@ -31,6 +31,8 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://${APP_DB_USER:-atlas}:${APP_DB_PASSWORD:-atlas}@postgres:5432/${APP_DB_NAME:-trigger_atlas}
+      # Where imdlib keeps downloaded IMD files (the backfill needs ~500 MB of them).
+      IMDLIB_CACHE: /imd-cache
     # On every start: apply migrations, insert seed data (skipped if already there), start the API.
     command: sh -c "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
@@ -38,12 +40,18 @@ services:
     volumes:
       # Mount the code so edits on your PC show up in the container without rebuilding.
       - ./backend:/app
+      # A named volume survives container rebuilds, so IMD files are downloaded only once.
+      - imd_cache:/imd-cache
     depends_on:
       postgres:
         condition: service_healthy
 
   airflow:
-    image: apache/airflow:3.0.2-python3.11
+    # Official Airflow image plus a separate venv for our code (see airflow/Dockerfile).
+    # The build context is ./backend so the Dockerfile can copy backend/requirements.txt.
+    build:
+      context: ./backend
+      dockerfile: ../airflow/Dockerfile
     # "standalone" runs the scheduler, DAG processor, triggerer and API server/UI in ONE container.
     # Fine for local development; production would run them as separate services.
     command: standalone
@@ -54,13 +62,21 @@ services:
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
       # Local dev only: every visitor to the UI is treated as admin, so there is no login screen.
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      # Our app's database (not Airflow's). Read by backend/app/config.py when tasks run.
+      DATABASE_URL: postgresql+psycopg://${APP_DB_USER:-atlas}:${APP_DB_PASSWORD:-atlas}@postgres:5432/${APP_DB_NAME:-trigger_atlas}
     ports:
       - "8080:8080"
     volumes:
       - ./airflow/dags:/opt/airflow/dags
+      # Our pipeline code. The DAG runs it as: python -m app.pipeline.<step>
+      - ./backend:/opt/atlas/backend
     depends_on:
       postgres:
         condition: service_healthy
+      # The backend container applies database migrations on start-up.
+      backend:
+        condition: service_started
 
 volumes:
   pgdata:
+  imd_cache:

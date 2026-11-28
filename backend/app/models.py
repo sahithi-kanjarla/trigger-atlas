@@ -40,12 +40,15 @@ class Reading(Base):
     lat: Mapped[Decimal] = mapped_column(Numeric(7, 4))
     lon: Mapped[Decimal] = mapped_column(Numeric(7, 4))
     pincode: Mapped[str | None] = mapped_column(String(6), index=True)
-    date: Mapped[date_type] = mapped_column(Date)
+    date: Mapped[date_type] = mapped_column(Date, index=True)
     # Nullable: a source may be missing a value. Missing data goes to review, never to payout.
     rain_mm: Mapped[float | None] = mapped_column(Float)
     temp_c: Mapped[float | None] = mapped_column(Float)
     cloud_pct: Mapped[float | None] = mapped_column(Float)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set by the validate step: 'unchecked' -> 'ok' or 'flagged' (with a reason).
+    qc_status: Mapped[str] = mapped_column(String(10), server_default="unchecked")
+    qc_reason: Mapped[str | None] = mapped_column(String(200))
 
 
 class Product(Base):
