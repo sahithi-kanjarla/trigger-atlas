@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 
 export const PAGES = [
-  { path: "/", label: "Map" },
+  { path: "/", label: "Start here" },
+  { path: "/map", label: "Map" },
   { path: "/hyderabad", label: "Hyderabad" },
   { path: "/insights", label: "Insights" },
   { path: "/how-it-works", label: "How it works" },

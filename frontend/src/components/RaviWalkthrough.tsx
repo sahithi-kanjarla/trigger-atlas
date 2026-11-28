@@ -50,7 +50,7 @@ export default function RaviWalkthrough() {
       title: "He buys a rain cover",
       body: (
         <>
-          <b>Heavy Rain Cover, tiered</b>, for ₹699 a year. It pays a fixed amount on any day the official rain at his PIN
+          <b>Heavy Rain Cover</b> for ₹699 a year. It pays a fixed amount on any day the official rain at his PIN
           code crosses a level. No claim form, no surveyor, no proof of loss: the rain number alone decides.
         </>
       ),
@@ -70,7 +70,7 @@ export default function RaviWalkthrough() {
       body: (
         <>
           IMD's rain day closes at 08:30 IST. Our daily job fetches IMD's gridded rainfall, validates it, and reads the
-          ~25 km cell that 500081 falls in{neighbours ? <>, the same cell as {neighbours} other sample PIN codes</> : null}.
+          25 km area that 500081 falls in{neighbours ? <>, the same area as {neighbours} other sample PIN codes</> : null}.
           Then it checks every active policy.
         </>
       ),
@@ -89,8 +89,8 @@ export default function RaviWalkthrough() {
       title: "13 October 2020: a deep depression hits Hyderabad",
       body: (
         <>
-          Record rain floods the city. For the IMD day ending 08:30 on 14 October, Ravi's cell measures{" "}
-          <b>{rain === null ? "…" : `${rain.toFixed(1)} mm`}</b>, past even the top 150 mm level.
+          Record rain floods the city. For the IMD day ending 08:30 on 14 October, Ravi's area measures{" "}
+          <b>{rain === null ? "…" : `${Math.round(rain)} mm`}</b>, past even the top 150 mm level.
         </>
       ),
       picture: <Gauge rain={rain} />,
@@ -111,7 +111,7 @@ export default function RaviWalkthrough() {
         <div className="w-full max-w-xs rounded-xl border border-slate-200 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500"><span>Payout · policy #{ravi?.policy_id ?? 1}</span><Badge tone="amber">what if</Badge></div>
           <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{ravi ? rupees(ravi.amount) : "…"}</p>
-          <div className="mt-2"><FiredBadge>Trigger fired · {rain === null ? "…" : `${rain.toFixed(1)} mm`}</FiredBadge></div>
+          <div className="mt-2"><FiredBadge>Trigger fired · {rain === null ? "…" : `${Math.round(rain)} mm`}</FiredBadge></div>
           <p className="mt-3 text-xs text-slate-500">IMD day 14 Oct 2020 · PIN 500081</p>
         </div>
       ),
@@ -175,7 +175,7 @@ function Gauge({ rain }: { rain: number | null }) {
         ))}
         {rain !== null && (
           <span className={`absolute left-0 -translate-y-1/2 text-sm font-semibold tabular-nums ${fired ? "text-fired" : "text-slate-900"}`} style={{ top: `calc(100% - ${pos(rain)})` }}>
-            {rain.toFixed(1)} mm
+            {Math.round(rain)} mm
           </span>
         )}
       </div>

@@ -30,17 +30,17 @@ export default function BasisRiskCard() {
           On <b className="text-slate-900">{longDate(DAY)}</b>, the square holding {LEFT.area} measured {mm(left?.rain_mm)};
           the one holding {RIGHT.area}, about 5 km away, measured {mm(right?.rain_mm)}. A rider in {LEFT.area} would be
           paid; a rider in {RIGHT.area} would not, whatever the street outside actually looked like. That gap between the
-          index and real life is <b className="text-slate-900">basis risk</b>.
+          index and real life is called <b className="text-slate-900">basis risk</b>.
         </p>
       </div>
 
       <figure>
-        <svg viewBox="0 0 360 230" className="w-full" role="img" aria-label={`Two neighbouring IMD rain cells: ${LEFT.area} ${mm(left?.rain_mm)}, paid; ${RIGHT.area} ${mm(right?.rain_mm)}, not paid`}>
+        <svg viewBox="0 0 360 230" className="w-full" role="img" aria-label={`Two neighbouring 25 km rain areas: ${LEFT.area} ${mm(left?.rain_mm)}, paid; ${RIGHT.area} ${mm(right?.rain_mm)}, not paid`}>
           {/* The two IMD squares */}
           <rect x="10" y="40" width="170" height="170" fill="#2563eb" fillOpacity="0.28" stroke="#1d4ed8" strokeWidth="1.5" strokeDasharray="5 4" />
           <rect x="180" y="40" width="170" height="170" fill="#bae6fd" fillOpacity="0.35" stroke="#1d4ed8" strokeWidth="1.5" strokeDasharray="5 4" />
-          <text x="18" y="176" fontSize="10" fill="#1e40af">IMD cell (~25 km)</text>
-          <text x="342" y="176" fontSize="10" fill="#1e40af" textAnchor="end">IMD cell (~25 km)</text>
+          <text x="18" y="176" fontSize="10" fill="#1e40af">25 km rain area</text>
+          <text x="342" y="176" fontSize="10" fill="#1e40af" textAnchor="end">25 km rain area</text>
 
           {/* The storm, mostly over the left square */}
           <g fill="#475569">

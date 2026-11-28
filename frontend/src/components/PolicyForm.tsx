@@ -72,7 +72,7 @@ export default function PolicyForm({ pincodes, products, onCreated, onCancel }: 
         <label className={label}>
           Product
           <select value={form.product_id} onChange={set("product_id")} className={input}>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.name.replace("Heavy Rain Cover - ", "")}</option>)}
+            {products.map((p) => <option key={p.id} value={p.id}>{p.name.replace("Heavy Rain Cover - ", "").replace("Tiered", "Stepped")}</option>)}
           </select>
         </label>
         <label className={label}>
@@ -84,7 +84,7 @@ export default function PolicyForm({ pincodes, products, onCreated, onCancel }: 
           <input type="date" required min={form.start_date} value={form.end_date} onChange={set("end_date")} className={input} />
         </label>
         <label className={label}>
-          Premium (₹ per policy)
+          Price per year (₹)
           <input type="number" required min={1} step={1} value={form.premium} onChange={set("premium")} className={input} />
         </label>
         <div className="flex items-end gap-2">

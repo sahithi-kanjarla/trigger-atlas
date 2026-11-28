@@ -100,7 +100,7 @@ export default function HyderabadMap({ pincodes, status, selectedPin, onSelectPi
 
   return (
     <div className="absolute inset-0">
-      <div ref={container} className="h-full w-full" aria-label="Map of Hyderabad PIN codes and IMD rain cells" />
+      <div ref={container} className="h-full w-full" aria-label="Map of Hyderabad PIN codes and their 25 km rain areas" />
     </div>
   );
 }
@@ -130,7 +130,7 @@ function draw(m: MapLibreMap, pincodes: Pincode[], status: Record<string, PinSta
   // Label each square in its top-left corner, away from the dots.
   const labels = [...cells.values()].map((c) => ({
     type: "Feature" as const,
-    properties: { label: `IMD cell · ${c.pins.length} PIN${c.pins.length > 1 ? "s" : ""}` },
+    properties: { label: `25 km area · ${c.pins.length} PIN${c.pins.length > 1 ? "s" : ""}` },
     geometry: { type: "Point" as const, coordinates: [c.lon - c.half, c.lat + c.half] },
   }));
   const pins = pincodes.map((p) => ({

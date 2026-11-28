@@ -46,7 +46,7 @@ export default function Panel({ point, date, onClose }: Props) {
         <Section title="Would this have paid?" tip="We replay 20 complete years of real IMD rain at this spot (2006–2025) and count the years with at least one day of 80 mm or more.">
           <BacktestView load={backtest} />
         </Section>
-        <Section title="Neighbour mismatch" tip="Basis risk: the payout follows the measurement, not your actual experience. Rain is very local, so a neighbour can get paid while you don't.">
+        <Section title="Rain next door" tip="The payout follows the measured rain, not what happened at your door. Rain is very local, so a neighbour can get paid while you don't.">
           <MismatchView load={mismatch} />
         </Section>
       </div>
@@ -124,8 +124,8 @@ function BacktestView({ load }: { load: Load<Backtest> | null }) {
       </div>
       <div className="mt-3 flex items-center justify-between rounded-lg bg-brand/5 px-3 py-2.5">
         <span className="text-sm text-slate-700">
-          Fair premium
-          <InfoTip text="Average payout per year over 20 years for the tiered policy (80 mm → ₹300, 120 mm → ₹600, 150 mm+ → ₹1,000). A real insurer adds costs and a margin on top." />
+          Fair price
+          <InfoTip text="The average payout per year over 20 years (₹300 from 80 mm, ₹600 from 120 mm, ₹1,000 from 150 mm). A real insurer adds running costs and a margin on top." />
         </span>
         <span className="text-sm font-semibold tabular-nums text-brand">{rupees(b.fair_premium_inr)} / year</span>
       </div>
@@ -161,9 +161,9 @@ function MismatchView({ load }: { load: Load<Mismatch> | null }) {
         <span>Only one paid: {m.only_one_fired_days}</span>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-slate-500">
-        We compare this ~25 km grid cell with each of its 8 neighbours over 20 years. On {Math.round(m.mismatch_pct)}% of
-        the days 80 mm fell in either cell, it fell in only one of them, so two people a few km apart would have
-        had different payouts. (Counts are cell-pair days.)
+        We compare this 25 km area with the 8 areas around it over 20 years. On {Math.round(m.mismatch_pct)}% of
+        the days 80 mm fell in either area, it fell in only one of them, so two people a few km apart would have
+        had different payouts.
       </p>
     </div>
   );

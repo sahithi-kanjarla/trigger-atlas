@@ -3,6 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import { PAGES, useRoute } from "./lib/route";
+import HomePage from "./pages/HomePage";
 import HowItWorksPage from "./pages/HowItWorksPage";
 import HyderabadPage from "./pages/HyderabadPage";
 import InsightsPage from "./pages/InsightsPage";
@@ -48,7 +49,8 @@ export default function App() {
       </header>
 
       <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {path === "/" && <MapPage />}
+        {path === "/" && <HomePage />}
+        {path === "/map" && <MapPage />}
         {path === "/hyderabad" && <HyderabadPage />}
         {path === "/insights" && <InsightsPage />}
         {path === "/how-it-works" && <HowItWorksPage />}

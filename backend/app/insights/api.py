@@ -3,13 +3,14 @@
 All three are read-only. They combine validated PIN-code readings from Postgres with
 small boxes read from the cached IMD yearly files (see imd_grid.py).
 """
+import logging
 from contextlib import contextmanager
 from typing import Annotated
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
@@ -24,11 +25,12 @@ from app.insights.rules import (
     policy_area_box,
 )
 from app.insights.schemas import BacktestOut, MismatchOut, RulesCompareOut
-from app.models import Policy
+from app.models import Policy, Reading
 from app.pipeline.locations import pincode_coords
 from app.seed import TIERED_TIERS
 
 router = APIRouter(tags=["insights"])
+log = logging.getLogger(__name__)
 
 HOW_MISSED_IS_DEFINED = (
     "We have no real loss data. The yardstick is a home-rain estimate: rain at the policy's exact "
@@ -148,12 +150,42 @@ def get_rules_compare(
     """Flat 80 mm vs tiered vs tiered + neighbour check vs local 1-in-5-year thresholds,
     plus one "neighbour only counts from N mm" row per N, on every policy in the
     database, over 20 complete years (see rules.py)."""
+    # Replaying 20 years takes several seconds, but the answer only changes when the
+    # policies or the stored readings change. So we remember it, keyed on exactly those.
+    key = (
+        tuple(neighbour_level),
+        tuple(session.execute(select(Policy.id, Policy.pincode).order_by(Policy.id)).all()),
+        session.scalar(select(func.max(Reading.fetched_at))),
+    )
+    if key not in _compare_cache:
+        _compare_cache.clear()  # keep only the latest answer, so memory never grows
+        _compare_cache[key] = _compute_rules_compare(session, tuple(neighbour_level))
+    return _compare_cache[key]
+
+
+_compare_cache: dict[tuple, dict] = {}
+
+
+def warm_rules_compare() -> None:
+    """Fill the cache once at API start-up (run in a background thread from main.py),
+    so the first visitor doesn't wait for the 20-year replay."""
+    from app.db import SessionLocal  # imported here: only needed when warming
+
+    try:
+        with SessionLocal() as session:
+            get_rules_compare(neighbour_level=list(NEIGHBOUR_LEVELS_MM), session=session)
+        log.info("Rule comparison cached")
+    except Exception:  # e.g. no IMD files yet: the endpoint will explain when asked
+        log.warning("Could not pre-compute the rule comparison", exc_info=True)
+
+
+def _compute_rules_compare(session: Session, neighbour_level: tuple[float, ...]) -> dict:
     with _grid_errors():
         policies = load_policy_rain(session)
     if not policies:
         raise HTTPException(422, "No policies with known PIN codes to compare rules on")
     return {
-        **compare_rules(policies, tuple(neighbour_level)),
+        **compare_rules(policies, neighbour_level),
         "how_missed_is_defined": HOW_MISSED_IS_DEFINED,
         "era5_comparison": era5_compare.compare(session),
     }

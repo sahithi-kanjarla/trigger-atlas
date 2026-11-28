@@ -18,7 +18,7 @@ export default function Legend({ layer, grid, hoverValue }: { layer: Layer; grid
           {scale.title} ({scale.unit})
           {grid && (
             <InfoTip
-              text={`${grid.day_definition}. Each colour blends nearby ${grid.step}° grid cells (about ${Math.round(grid.step * 111)} km), so it shows the area's rain, not one street's.`}
+              text={`${grid.day_definition}. Each colour blends nearby ${Math.round(grid.step * 111)} km squares, so it shows the area's rain, not one street's.`}
             />
           )}
         </span>

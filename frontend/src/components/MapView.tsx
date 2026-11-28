@@ -40,6 +40,7 @@ export default function MapView({ overlay, selected, flyTo, onSelect, onHover }:
       attributionControl: { compact: true },
     });
     map.current = m;
+    let removed = false; // set when the page closes, so a late download doesn't touch a dead map
     m.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
     m.on("load", async () => {
@@ -50,6 +51,7 @@ export default function MapView({ overlay, selected, flyTo, onSelect, onHover }:
       const firstLabel = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
 
       const india = await (await fetch("/india-soi.geojson")).json();
+      if (removed) return;
       m.addSource("india", { type: "geojson", data: india });
       m.addSource("outside-india", { type: "geojson", data: outsideMask(india) });
 
@@ -88,7 +90,7 @@ export default function MapView({ overlay, selected, flyTo, onSelect, onHover }:
     m.on("click", (e) => handlers.current.onSelect(e.lngLat.lat, e.lngLat.lng));
     m.on("mousemove", (e) => handlers.current.onHover({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
     m.on("mouseout", () => handlers.current.onHover(null));
-    return () => m.remove();
+    return () => { removed = true; m.remove(); };
   }, []);
 
   // New overlay image (layer or date changed).

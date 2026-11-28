@@ -289,3 +289,22 @@ def test_rules_compare_endpoint_uses_policies_and_readings(fake_cache, client, m
     tiered = next(r for r in body["rules"] if r["rule"] == "tiered")
     assert tiered["payout_days"] == 1
     assert Decimal(str(tiered["total_inr"])) == Decimal("300")
+
+
+def test_rules_compare_is_cached_until_policies_change(fake_cache, client, make_policy, add_reading, monkeypatch):
+    from app.insights import api as insights_api
+
+    make_policy(pincode="500081")
+    add_reading("500081", 95.0, day=pd.Timestamp("2008-07-19").date())
+    calls = []
+    real = insights_api._compute_rules_compare
+    monkeypatch.setattr(insights_api, "_compute_rules_compare", lambda *a: calls.append(1) or real(*a))
+
+    first = client.get("/rules/compare").json()
+    assert client.get("/rules/compare").json() == first
+    assert len(calls) == 1  # second request answered from memory
+
+    make_policy(pincode="500038", holder_name="Arjun")  # same cell as 500081
+    add_reading("500038", 95.0, day=pd.Timestamp("2008-07-19").date())
+    assert client.get("/rules/compare").json()["policies"] == 2
+    assert len(calls) == 2  # a new policy means a fresh calculation
