@@ -1,55 +1,77 @@
 # Trigger Atlas
 
-**A working rain-insurance engine for India, built on 20 years of real IMD rainfall, and an honest look at who it fails.**
+**Parametric rain insurance for India, built on 20 years of official IMD rainfall, with an honest measure of who it fails.**
 
-Parametric (weather-index) insurance pays a fixed amount automatically when a measurement crosses a
-threshold: "₹300 if rain at your location is above 80 mm in a day". There's no claim form and no
-surveyor. Trigger Atlas is a small version of that system. An India-wide rainfall map lets you check any
-place against a trigger. A Hyderabad payout engine runs every day on official IMD data, records
-tiered payouts idempotently and sends bad data to a review queue instead of paying. You can replay any
-day since 2006. Finally, a 20-year analysis of **basis risk**, the gap between what the measurement says
-and what a person actually experienced, compares trigger rules on missed payouts versus cost. Python,
-FastAPI, PostgreSQL, Airflow, React.
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Apache Airflow](https://img.shields.io/badge/Apache%20Airflow-017CEE?logo=apacheairflow&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker%20Compose-2496ED?logo=docker&logoColor=white)
 
-**Live demo:** `https://<your-project>.vercel.app` *(replace after deploying, see [docs/DEPLOY.md](docs/DEPLOY.md))*
+**Live demo:** `https://<your-project>.vercel.app` (to be added after deployment, see [docs/DEPLOY.md](docs/DEPLOY.md))
 
 > Weather data is real. Policies are fictional samples. No real money moves.
 
-<p>
-  <img src="docs/screenshots/hyderabad-flood-replay.png" alt="Hyderabad flood replay: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid ₹11,500" width="100%">
-</p>
+![Hyderabad flood replay: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid ₹11,500](docs/screenshots/hyderabad-flood-replay.png)
 
-| Start | Insights |
+## Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Key findings](#key-findings)
+- [Screenshots](#screenshots)
+- [Architecture](#architecture)
+- [Engineering decisions](#engineering-decisions)
+- [Getting started](#getting-started)
+- [Hosted demo](#hosted-demo)
+- [Project structure](#project-structure)
+- [Limitations](#limitations)
+- [Roadmap](#roadmap)
+- [Data sources and attribution](#data-sources-and-attribution)
+
+## Overview
+
+**Parametric (weather-index) insurance** pays a fixed amount automatically when a measurement crosses a
+threshold, for example "₹300 if rain at your location exceeds 80 mm in a day". There is no claim form
+and no surveyor, so payouts are fast and cheap to administer.
+
+The trade-off is **basis risk**: the payout follows the measurement, not the person's actual experience.
+Rain is highly local, so a policyholder can be flooded while the nearest measurement stays below the
+trigger, or the other way round.
+
+Trigger Atlas implements a small version of such a system end to end:
+- a daily data pipeline,
+- an idempotent payout engine,
+- a review queue for bad data,
+- an interactive map of India.
+
+It then uses 20 years of real rainfall to quantify basis risk and compare trigger designs.
+
+## Features
+
+| Area | What it does |
 |---|---|
-| ![Start page](docs/screenshots/start.png) | ![Insights page](docs/screenshots/insights.png) |
-| **Map: India on 14 Oct 2020** | **Map: one spot, 30 days, 20 years** |
-| ![India rain map on 14 Oct 2020](docs/screenshots/map-india.png) | ![Map with the Hyderabad panel](docs/screenshots/map.png) |
+| **India rain map** | Zoomable map of India with rain, temperature and cloud layers drawn as a smooth overlay. Search a city or click anywhere to see that day's values, a 30-day rain chart against the trigger, a 20-year "would this have paid?" backtest and a neighbour-mismatch score. |
+| **Hyderabad payout engine** | 15 sample policies on real Hyderabad PIN codes, with tiered payouts: 80 mm → ₹300, 120 mm → ₹600, 150 mm+ → ₹1,000. A daily job evaluates every active policy and records payouts. A policy is never paid twice for the same day. |
+| **Review queue** | Missing or implausible readings are never paid. They are queued for human review instead. |
+| **Replay a past day** | Pick any day since 2006 to see which policies would have paid. This is a dry run that writes nothing. |
+| **Insights** | Trigger rules compared on 20 years of data: missed payouts, extra payouts and cost per policy per year. |
+| **Plain-language UI** | First-visit explainer, a "What is basis risk?" card, a guided example and info tooltips. Works on a phone. |
 
-<img src="docs/screenshots/phone-hyderabad.png" alt="Hyderabad page on a phone" width="260" align="right">
+## Key findings
 
-**On a phone** (right): the same Hyderabad replay, single column.
+20 years of official IMD data (2006–2025), replayed against 15 sample policies in Hyderabad.
 
-- **Map**: real zoomable map of India (MapLibre + OpenFreeMap) with rain, temperature and cloud layers as a
-  smooth overlay. Search a city or tap anywhere for that day's values, a 30-day rain chart with the
-  trigger line, a 20-year "would this have paid?" backtest and a neighbour-mismatch score.
-- **Hyderabad**: 15 sample policies on real PIN codes. A daily job pays 80 mm → ₹300, 120 mm → ₹600 and
-  150 mm+ → ₹1,000. It pays at most once per policy per day, and missing or implausible data goes to review.
-- **Replay**: pick any day since 2006 to see who would have been paid (a dry run that writes nothing).
-- **Insights**: trigger rules compared on 20 years of real data.
-
-<br clear="right">
-
-## Key findings (2006–2025, 15 sample policies, real IMD data)
-
-| Finding | Number |
+| Finding | Result |
 |---|---|
-| **Rain is very local.** Around the Hyderabad policies, of all days an 80 mm trigger fired in at least one of two neighbouring 25 km IMD cells, it fired in **only one** on | **74 %** of days (322 of 434) |
-| **Same city, same night, different answer.** IMD day 9 Oct 2022 | **Gachibowli 116 mm (paid ₹300) vs Madhapur 15 mm (paid nothing)** |
-| **A cheap fix for most misses.** Counting a neighbouring cell only when it reaches **100 mm** | missed payouts **18 → 7** at **~2.3×** the cost |
-| …versus counting any neighbour from 80 mm | 18 → 0 missed, but **~4×** the cost |
-| **The data source matters.** On IMD's heavy-rain PIN-days (2024–2026), the ERA5 reanalysis model said | **IMD 84 mm vs ERA5 25 mm** (medians) |
+| **Rain is very local.** Take the days on which an 80 mm trigger fired in at least one of two neighbouring 25 km IMD cells. On most of them it fired in only one. | **74 %** of those days (322 of 434) |
+| **Same city, same night, different outcome.** IMD rain day of 9 Oct 2022. | **Gachibowli 116 mm (paid ₹300); Madhapur 15 mm (paid nothing)** |
+| **A cheaper fix for most misses.** A neighbouring cell also counts, but only once it reaches 100 mm. | Missed payouts **18 → 7** at **~2.3×** the cost |
+| **The full fix is expensive.** Any neighbouring cell counts from 80 mm. | Missed payouts **18 → 0** at **~4×** the cost |
+| **The data source matters.** Median rain on IMD's heavy-rain PIN-days (2024–2026), IMD vs the ERA5 reanalysis model. | **IMD 84 mm vs ERA5 25 mm** |
 
-The full rule table (20 years x 15 policies):
+**Rule comparison** (20 years × 15 policies):
 
 | Rule | Payout days | Missed | Extra | Cost / policy / year |
 |---|---:|---:|---:|---:|
@@ -59,9 +81,23 @@ The full rule table (20 years x 15 policies):
 | Tiered + any neighbour from 80 mm | 760 | 0 | 619 | ₹946 (4.0×) |
 | Local 1-in-5-year threshold | 47 | 94 | 0 | ₹66 |
 
-"Missed" and "extra" are measured against a yardstick: rain at the exact PIN-code location, interpolated
-from the four nearest IMD cells (141 yardstick payout days). They measure **disagreement between
-measurements, not actual damage**. See [Limitations](#limitations).
+**How "missed" and "extra" are measured.** There is no real loss data, so each rule is compared with a
+yardstick: rain at the exact PIN-code location, interpolated from the four nearest IMD cells (141
+yardstick payout days). The results therefore measure **disagreement between measurements, not actual
+damage**. See [Limitations](#limitations).
+
+## Screenshots
+
+| Start | Insights |
+|---|---|
+| ![Start page](docs/screenshots/start.png) | ![Insights page](docs/screenshots/insights.png) |
+| **India rain map, 14 Oct 2020** | **Point details: 30 days and a 20-year backtest** |
+| ![India rain map on 14 Oct 2020](docs/screenshots/map-india.png) | ![Map with the Hyderabad panel](docs/screenshots/map.png) |
+
+<p align="center">
+  <img src="docs/screenshots/phone-hyderabad.png" alt="Hyderabad page on a phone" width="300"><br>
+  <em>Mobile layout: the Hyderabad replay</em>
+</p>
 
 ## Architecture
 
@@ -101,139 +137,168 @@ flowchart LR
   NEON <--> VERCEL
 ```
 
-- **One rule for "rain day":** IMD is the official payout source. A policy's rain day D is IMD's day D:
-  08:30 IST on D-1 to 08:30 IST on D. Open-Meteo/ERA5 is used only for comparison, never to pay.
-- **Idempotent by design:** readings are upserted on `(source, lat, lon, date)`, and payouts are unique
-  on `(policy_id, date)`. Re-running any pipeline step for the same day gives the same end state, which
-  is what makes Airflow's automatic retries safe.
-- **Bad data never pays:** `validate` flags missing or out-of-range readings, and `evaluate_policies`
-  sends those policy-days to `review_queue`.
-- **The browser never calls outside APIs:** the frontend only calls `/api/...` on our own server, and
-  external data is fetched by the pipeline and cached in Postgres.
+| Layer | Technology |
+|---|---|
+| API | Python 3.11, FastAPI, Pydantic, SQLAlchemy 2, Alembic |
+| Database | PostgreSQL 16 (local), Neon (hosted) |
+| Pipeline | Apache Airflow 3 (local), GitHub Actions cron (hosted) |
+| Data | IMD gridded rainfall via `imdlib`; Open-Meteo forecast and ERA5 archive APIs |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, MapLibre GL JS (OpenFreeMap tiles), Recharts |
+| Tests | pytest (86 tests) |
+| Runtime | Docker Compose (local); Vercel and Neon free tiers (hosted) |
 
-### Airflow locally, GitHub Actions in the hosted demo
+## Engineering decisions
 
-Locally, **Airflow** (`airflow/dags/daily_trigger_atlas.py`) runs the daily pipeline with retries and
-backoff. Keeping Airflow running 24/7 in the cloud costs money, so the hosted demo uses a **GitHub
-Actions cron** (`.github/workflows/daily-pipeline.yml`). It runs at the same time (06:00 UTC = 11:30 IST,
-after IMD's day closes) and runs **the exact same commands** (`python -m app.pipeline.<step>`) against
-the hosted database. Locally, the DAG's last task, `refresh_insights`, recomputes the rule comparison,
-the area mismatch and the PIN backtests into `demo_cache`, so the next copy to the hosted database
-carries fresh numbers. The hosted job has no IMD yearly files, so its last step is instead
-`app.demo.refresh`, which records when it ran and prunes old map data so the free database stays small.
+- **One official source, one definition of a "rain day".** IMD is the only source that triggers
+  payouts. A rain day D is IMD's day D: 08:30 IST on D-1 to 08:30 IST on D. Open-Meteo/ERA5 is used only
+  for comparison, never to pay.
+- **Idempotent by design.** Readings are upserted on `(source, lat, lon, date)`. Payouts and
+  review-queue entries are unique on `(policy_id, date)`, enforced by the database. Re-running any
+  pipeline step for the same day produces the same end state, which is what makes automatic retries safe.
+- **Bad data never pays.** The `validate` step flags missing or out-of-range readings, and
+  `evaluate_policies` routes those policy-days to `review_queue` instead of paying.
+- **Retries instead of manual work.** IMD often publishes a day late. The Airflow DAG retries with
+  exponential backoff (30 min up to 3 h), and the hosted workflow retries four times over an hour.
+- **External APIs are never called from the browser.** The frontend only calls `/api/...` on its own
+  server. Weather data is fetched in batches by the pipeline, respecting rate limits, and cached in
+  Postgres.
+- **Airflow locally, GitHub Actions when hosted.** Running Airflow 24/7 in the cloud costs money. The
+  hosted demo runs the same commands (`python -m app.pipeline.<step>`) on the same schedule (06:00 UTC =
+  11:30 IST) from a GitHub Actions cron against the hosted database.
+- **A demo mode that fits free hosting.** The 20-year analysis reads ~500 MB of IMD files, which is too
+  large for free hosting. `app.demo.build` runs the same functions locally and stores their results
+  (~8 MB) in a `demo_cache` table:
+  - backtests and mismatch for all 4,964 IMD land cells,
+  - the Hyderabad rule comparison and PIN backtests,
+  - rain maps for key days and the last 30 days.
 
-### Demo mode
+  With `DEMO_MODE=1` the API reads these results instead of computing them, and it is read-only.
+  Airflow's `refresh_insights` task keeps the Hyderabad results current.
+- **Serverless-sized API.** The hosted API is a single Vercel Python function in the same region as
+  the database (Singapore). In demo mode it never imports numpy, pandas or xarray, and a test enforces
+  this. That lets it install from a slim ~55 MB dependency list and start quickly.
 
-The 20-year analysis reads IMD's yearly files (~500 MB), which are too big for a free host.
-`python -m app.demo.build` runs the **same functions** locally and stores their answers in a
-`demo_cache` table. It covers the backtest and mismatch for all 4,964 IMD land cells, the Hyderabad rule
-comparison and PIN backtests, and full rain maps for the key days (14 Oct 2020, 9 Oct 2022, 1 Sep 2024)
-and the last 30 days. That adds about 8 MB. With `DEMO_MODE=1`, the insights endpoints read those
-answers instead of computing, and the public API is read-only. Policies, payouts, PIN-code readings and
-replays live in Postgres and work fully in the demo.
+## Getting started
 
-**Serverless-sized.** The hosted API is one Vercel Python function (`api/index.py`), in the same region
-as the database (Singapore). The maths that needs pandas/xarray lives in `insights/compute.py`. It is
-imported only when something is really computed, and the map code uses plain Python lists (numpy is
-loaded only to read an IMD file). So in demo mode the API never loads numpy, pandas or xarray (a test
-checks this), and it installs from a slim `requirements.txt` of ~55 MB instead of the full one.
-
-## Run it locally
-
-Needs Docker Desktop.
+**Prerequisites:** Docker Desktop.
 
 ```bash
 docker compose up --build
 ```
 
-| What | Where |
+| Service | URL |
 |---|---|
-| The app | http://localhost:4000 |
+| Web app | http://localhost:4000 |
 | API docs (Swagger) | http://localhost:8000/docs |
 | Airflow UI (no login locally) | http://localhost:8080 |
 
-The backend applies migrations and seeds the sample products and policies on start. To load the
-20 years of history, run the backfill once. It downloads ~500 MB of IMD files (about an hour) and ERA5
-for the PIN codes (2–3 hours, rate-limited). It can be stopped and resumed:
+On start-up the backend applies database migrations and seeds the sample products and policies.
+
+**Load 20 years of history (one-off).** This downloads ~500 MB of IMD files (about an hour) and ERA5
+data for the PIN codes (2–3 hours, rate-limited). It can be stopped and resumed safely.
 
 ```bash
 docker compose exec backend python -m app.pipeline.backfill
 ```
 
-Then, in Airflow, un-pause `daily_trigger_atlas`. It processes yesterday every day at 06:00 UTC. Any
-step can also be run by hand:
+**Run the daily pipeline.** In the Airflow UI, un-pause `daily_trigger_atlas`. It processes the previous
+day at 06:00 UTC. Each step can also be run by hand:
 
 ```bash
 docker compose exec backend python -m app.pipeline.fetch_weather --date 2026-11-27 --source imd
 docker compose exec backend python -m app.pipeline.validate --date 2026-11-27
 docker compose exec backend python -m app.pipeline.evaluate_policies --date 2026-11-27
+docker compose exec backend python -m app.pipeline.refresh_insights
 ```
 
-**Tests** (pytest; trigger evaluation, tiered payouts, idempotency, the needs-review path, the
-insights maths, the map endpoints and demo mode). They use a separate `trigger_atlas_test` database:
+**Run the tests.** They cover:
+- trigger evaluation and tiered payouts,
+- idempotency and the needs-review path,
+- the insights maths,
+- the map endpoints and demo mode.
+
+They use a separate `trigger_atlas_test` database, so local data is never touched.
 
 ```bash
 docker compose exec backend pytest
 ```
 
-**Hosted demo:** step-by-step in [docs/DEPLOY.md](docs/DEPLOY.md).
+## Hosted demo
 
-## Project layout
+The live demo runs entirely on free plans:
+- **Vercel:** the website and the API, as one project.
+- **Neon:** Postgres.
+- **GitHub Actions:** the daily data update.
+
+Step-by-step instructions are in [docs/DEPLOY.md](docs/DEPLOY.md). A 90-second walkthrough script is
+in [docs/demo-video-script.md](docs/demo-video-script.md).
+
+## Project structure
 
 ```
 backend/app/
-  pipeline/    fetch_weather, validate, evaluate_policies, refresh_insights, backfill
-  insights/    backtest, neighbour mismatch, rule comparison, IMD file reader, ERA5 check
-               (api.py = endpoints; compute.py = the pandas/xarray maths, loaded only when needed)
-  imd_cells.py the IMD grid's shape and the point -> cell rule, in plain Python
-  maps/        /grid, /weather, /places
-  demo/        demo_cache: build (local, once), refresh (daily), status endpoint
-  api.py       policies, payouts, review queue, replay
-  payout_rules.py   the tier logic (pure function, heavily tested)
-backend/alembic/    database migrations
-backend/tests/      pytest
-airflow/dags/       the daily DAG
-frontend/src/       React pages and components
-.github/workflows/  the hosted demo's daily job
-api/index.py        Vercel entry point for the hosted API (requirements.txt = its slim deps)
-vercel.json         Vercel build, region (sin1) and /api routing
+  pipeline/        fetch_weather, validate, evaluate_policies, refresh_insights, backfill
+  insights/        backtest, neighbour mismatch, rule comparison, ERA5 check
+                   (api.py = endpoints; compute.py = pandas/xarray maths, loaded on demand)
+  maps/            /grid, /weather, /places
+  demo/            demo_cache: build, daily refresh, status endpoint
+  api.py           policies, payouts, review queue, replay
+  payout_rules.py  tier logic (pure function, heavily tested)
+  imd_cells.py     IMD grid geometry in plain Python
+backend/alembic/   database migrations
+backend/tests/     pytest suite
+airflow/dags/      the daily DAG
+frontend/src/      React pages and components
+api/index.py       Vercel entry point for the hosted API
+requirements.txt   slim dependencies for the hosted API only
+vercel.json        Vercel build, region (sin1) and /api routing
+.github/workflows/ the hosted demo's daily pipeline
+docs/              deployment guide, demo script, screenshots
 ```
 
 ## Limitations
 
-- **No real loss data.** "Missed" and "extra" payouts compare one measurement with another (the PIN-level
-  interpolated yardstick vs each rule's cell value). They measure disagreement between measurements, not
-  whether anyone actually suffered damage.
-- **25 km areas.** IMD's grid is 0.25° (~25–28 km). Several PIN codes share a cell and always get the same
-  number, and a cloudburst smaller than a cell is averaged away. The yardstick is built from the same
-  cells, so it can't see that either.
-- **Fictional policies.** The 15 policyholders are fictional; their PIN codes are real. The 80 / 120 /
-  150 mm tiers are illustrative (they sit around IMD's own "heavy" and "very heavy" rain bands), not a
-  priced or filed product. "Cost per policy per year" ignores expenses, capital and margin.
+- **No real loss data.** "Missed" and "extra" payouts compare one measurement with another (the
+  interpolated PIN-level yardstick vs each rule's cell value). They measure disagreement, not whether
+  anyone actually suffered damage.
+- **25 km resolution.** IMD's grid is 0.25° (~25–28 km). Several PIN codes share a cell and always
+  receive the same value, and a cloudburst smaller than a cell is averaged away. The yardstick is built
+  from the same cells, so it shares this blind spot.
+- **Fictional policies.** Policyholders are fictional; their PIN codes are real. The 80 / 120 / 150 mm
+  tiers are illustrative and sit around IMD's "heavy" and "very heavy" rain bands. This is not a priced
+  or filed product, and "cost per policy per year" excludes expenses, capital and margin.
 - **Small ERA5 sample.** The IMD-vs-ERA5 comparison covers 2024–2026 and only a handful of heavy-rain
-  PIN-days, so the 84 vs 25 mm gap is an illustration rather than a statistic. The two sources' days also
-  cover different 24-hour windows (08:30–08:30 IST vs midnight–midnight).
-- **Provisional recent data.** Recent IMD days come from IMD's real-time files, which IMD may later revise
-  in its yearly archive.
-- **Data licences.** Open-Meteo's free API is for non-commercial use, which this portfolio project is.
-  IMD data is used under its terms for research and education.
-- **Demo mode** keeps old rain maps only for key days and answers the map's backtest at the 80 mm trigger
-  only. Everything else needs the local setup.
+  PIN-days, so the 84 vs 25 mm gap is illustrative rather than statistically robust. The two sources
+  also define the day differently (08:30–08:30 IST vs midnight–midnight).
+- **Provisional recent data.** Recent days come from IMD's real-time files, which may later be revised
+  in the yearly archive.
+- **Demo-mode scope.** The hosted demo keeps old rain maps only for key days and answers map backtests
+  at the 80 mm trigger only. Everything else requires the local setup.
 
-## What I would do next
+## Roadmap
 
-- **Satellite rainfall as a second opinion:** add CHIRPS (~5 km) and GPM IMERG (~10 km, near real time) to
-  test whether a finer grid really reduces the 74 % neighbour mismatch, and to cross-check IMD where rain
-  gauges are sparse.
-- **More perils: drought and heat.** Same engine, different index:
-  - *Drought:* cumulative rain over the monsoon season compared with that place's normal (e.g. pay if
-    June–September rain is below 60 % of the 20-year average). The IMD history needed is already here.
-  - *Heat:* days whose **maximum** temperature crosses a heatwave level. IMD's criteria are ≥ 40 °C with
-    ≥ 4.5 °C above normal, or ≥ 45 °C outright. That needs daily *max* temperature (e.g. IMD's gridded
-    max-temperature data, or Open-Meteo's `temperature_2m_max`), because today we store only the daily
-    *mean*, which would understate heat badly.
-- **Roll the 20 years forward automatically:** when IMD publishes a new yearly archive, the DAG could
-  move the analysis window and rebuild the per-cell demo cache, instead of that being a manual
-  once-a-year step.
-- Alerting on the review queue (e.g. email when a policy-day needs a human).
-- A proper return-period fit (e.g. GEV) instead of the simple "4th-largest of 20 yearly maxima" threshold.
+- **Satellite rainfall as a second opinion.** Add CHIRPS (~5 km) and GPM IMERG (~10 km, near real
+  time). These would test whether a finer grid reduces the 74 % neighbour mismatch, and cross-check IMD
+  where rain gauges are sparse.
+- **More perils: drought and heat.** The same engine, with a different index:
+  - *Drought:* monsoon-season rainfall compared with the local normal (e.g. pay if June–September rain
+    is below 60 % of the 20-year average). The required IMD history is already available.
+  - *Heat:* days whose **maximum** temperature crosses a heatwave level. IMD's criteria are ≥ 40 °C and
+    ≥ 4.5 °C above normal, or ≥ 45 °C outright. This needs daily maximum temperature (IMD's gridded
+    data or Open-Meteo's `temperature_2m_max`). The daily *mean* stored today would understate heat.
+- **Roll the analysis window forward automatically.** When IMD publishes a new yearly archive, the DAG
+  should move the 20-year window and rebuild the per-cell demo cache.
+- **Review-queue alerting**, e.g. an email when a policy-day needs a human decision.
+- **A proper return-period fit** (e.g. GEV) in place of the simple "4th-largest of 20 yearly maxima"
+  threshold.
+
+## Data sources and attribution
+
+- **Rainfall:** India Meteorological Department (IMD), gridded daily rainfall at 0.25°, accessed with
+  [imdlib](https://pypi.org/project/imdlib/). Used for research and education under IMD's terms.
+- **Temperature, cloud cover and ERA5 rainfall:** [Open-Meteo](https://open-meteo.com/) forecast and
+  historical weather APIs (CC BY 4.0). The free API is for non-commercial use, which this project is.
+- **Map tiles:** [OpenFreeMap](https://openfreemap.org/), with data © OpenStreetMap contributors.
+- **India boundary:** Survey of India outline, via [DataMeet](https://github.com/datameet/maps).
+- **PIN-code locations:** India Post's All India Pincode Directory (published on data.gov.in), via a
+  public mirror.
