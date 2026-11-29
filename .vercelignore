@@ -1,0 +1,40 @@
+# Files the Vercel CLI should NOT upload. The live site only needs:
+# api/, backend/app/, requirements.txt, vercel.json and the frontend source.
+
+# Dependencies (Vercel installs these itself)
+node_modules/
+frontend/node_modules/
+.venv/
+venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local weather data (IMD / ERA5)
+imd-cache/
+imd_cache/
+imd_data/
+era5/
+era5_cache/
+data/
+*.grd
+*.nc
+
+# Not needed by the live site
+docs/
+screenshots/
+airflow/
+postgres/
+backend/tests/
+backend/scripts/
+backend/alembic/
+.github/
+frontend/dist/
+CLAUDE.md
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
