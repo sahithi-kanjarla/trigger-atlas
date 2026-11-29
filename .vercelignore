@@ -34,6 +34,7 @@ backend/scripts/
 backend/alembic/
 .github/
 frontend/dist/
+video/
 CLAUDE.md
 
 # Python caches

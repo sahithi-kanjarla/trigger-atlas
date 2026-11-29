@@ -12,3 +12,6 @@ docs/
 .vercel
 .env*
 !.env.example
+
+# Demo video work stays local
+video/

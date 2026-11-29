@@ -5,8 +5,6 @@ real Indian rainfall.
 
 **Live demo:** https://trigger-atlas-ochre.vercel.app
 
-**Demo video:** `https://<demo-video-link>` (coming soon)
-
 > Weather data is real. Policies are fictional samples. No real money moves.
 
 ## What is this?
