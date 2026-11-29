@@ -18,7 +18,9 @@ imd_cache/
 imd_data/
 era5/
 era5_cache/
-data/
+# Leading "/" = only the top-level data/ folder. Plain "data/" would also skip backend/app/data/,
+# which holds the PIN-code and grid CSVs the API reads (that caused /api/pincodes to return 500).
+/data/
 *.grd
 *.nc
 
