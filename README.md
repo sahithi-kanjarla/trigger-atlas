@@ -25,11 +25,11 @@ of real rain to measure how often that "wrong area" problem happens, and tests a
 
 | Start page | Comparing payout rules |
 |---|---|
-| ![Start page](docs/screenshots/start.png) | ![Insights page](docs/screenshots/insights.png) |
+| ![Start page](screenshots/start.png) | ![Insights page](screenshots/insights.png) |
 | **Rain across India, 14 Oct 2020** | **One place: last 30 days and 20 years** |
-| ![India rain map on 14 Oct 2020](docs/screenshots/map-india.png) | ![Map with the Hyderabad panel](docs/screenshots/map.png) |
+| ![India rain map on 14 Oct 2020](screenshots/map-india.png) | ![Map with the Hyderabad panel](screenshots/map.png) |
 
-![Hyderabad flood replay: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid ₹11,500](docs/screenshots/hyderabad-flood-replay.png)
+![Hyderabad flood replay: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid ₹11,500](screenshots/hyderabad-flood-replay.png)
 *Replaying the Hyderabad floods: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid, ₹11,500 in total.*
 
 ## How it works
@@ -91,8 +91,6 @@ docker compose up --build                                  # start everything, o
 docker compose exec backend python -m app.pipeline.backfill # load 20 years of rain (one-off, ~1 hour)
 docker compose exec backend pytest                         # run the tests
 ```
-
-To host it for free, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Limitations
 
