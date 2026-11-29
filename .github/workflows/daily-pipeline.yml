@@ -35,7 +35,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # imdlib downloads the one small IMD file for the day here (thrown away after the run).
-      IMDLIB_CACHE: ${{ runner.temp }}/imd-cache
+      IMDLIB_CACHE: /tmp/imd-cache
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +54,9 @@ jobs:
         env:
           TARGET_DATE: ${{ inputs.target_date }}
         run: echo "DAY=${TARGET_DATE:-$(date -u -d yesterday +%F)}" >> "$GITHUB_ENV"
+
+      - name: Create the IMD cache folder
+        run: mkdir -p /tmp/imd-cache
 
       - name: Apply database migrations
         run: alembic upgrade head
