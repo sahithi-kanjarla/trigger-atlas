@@ -1,5 +1,7 @@
-// Layer switch (Rain / Temperature / Cloud) and the date picker with previous/next day.
+// Layer switch (Rain / Temperature / Cloud), the date picker with previous/next day,
+// the key-day list, and PhoneDayPicker, which folds date + key days into one small button.
 
+import { useEffect, useRef, useState } from "react";
 import type { Layer } from "../api";
 
 const LAYERS: { id: Layer; label: string; short: string }[] = [
@@ -73,5 +75,82 @@ export function KeyDayPicker({ date, onChange }: { date: string | undefined; onC
       <option value="">Key days…</option>
       {KEY_DAYS.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}
     </select>
+  );
+}
+
+// "28 Nov '26": short enough to fit a phone toolbar.
+const tinyDate = (iso: string) => {
+  const d = new Date(iso + "T00:00:00");
+  return `${d.getDate()} ${d.toLocaleDateString("en-IN", { month: "short" })} '${String(d.getFullYear()).slice(2)}`;
+};
+
+/** Phone version of the date controls: ‹ [day] ›. Tapping the day opens a small menu with
+ *  the full date input and the key days, so the toolbar stays one row tall. */
+export function PhoneDayPicker({ date, latest, onChange }: { date: string | undefined; latest: string | undefined; onChange: (d: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const arrow = "flex h-10 w-8 shrink-0 items-center justify-center text-lg text-slate-500 disabled:opacity-30";
+
+  // Close the menu when tapping anywhere outside it.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const pick = (d: string) => { onChange(d); setOpen(false); };
+
+  return (
+    <div ref={box} className="min-w-0 flex-1">
+      <div className="flex items-center rounded-lg border border-slate-200 bg-white">
+        <button className={arrow} aria-label="Previous day" disabled={!date || date <= FIRST_DATE} onClick={() => date && onChange(shiftDay(date, -1))}>‹</button>
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label="Choose a day"
+          className="h-10 min-w-0 flex-1 truncate text-center text-sm font-medium tabular-nums text-slate-800"
+        >
+          {date ? tinyDate(date) : "…"}
+        </button>
+        <button className={arrow} aria-label="Next day" disabled={!date || !latest || date >= latest} onClick={() => date && onChange(shiftDay(date, 1))}>›</button>
+      </div>
+
+      {open && (
+        <div className="absolute inset-x-3 top-full z-40 mt-1 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+          <label className="block text-xs font-medium text-slate-500">
+            Any day since 2006
+            <input
+              type="date"
+              value={date ?? ""}
+              min={FIRST_DATE}
+              max={latest}
+              onChange={(e) => e.target.value && pick(e.target.value)}
+              className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-2 text-sm text-slate-800 outline-none focus:border-brand"
+            />
+          </label>
+          <p className="mt-3 text-xs font-medium text-slate-500">Key days</p>
+          <ul className="mt-1 space-y-1">
+            {KEY_DAYS.map((d) => (
+              <li key={d.date}>
+                <button
+                  onClick={() => pick(d.date)}
+                  className={`w-full rounded-lg px-3 py-2 text-left text-sm ${d.date === date ? "bg-brand/10 font-medium text-brand" : "text-slate-700 hover:bg-slate-50"}`}
+                >
+                  {d.label}
+                </button>
+              </li>
+            ))}
+            {latest && (
+              <li>
+                <button onClick={() => pick(latest)} className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">
+                  Latest day · {tinyDate(latest)}
+                </button>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

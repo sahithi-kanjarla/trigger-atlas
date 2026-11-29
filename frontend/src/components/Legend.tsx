@@ -12,7 +12,7 @@ const SOURCE_TEXT: Record<string, string> = {
 export default function Legend({ layer, grid, hoverValue }: { layer: Layer; grid: Grid | null; hoverValue: number | null }) {
   const scale = SCALES[layer];
   return (
-    <div className="w-64 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+    <div className="w-52 rounded-xl border border-slate-200 bg-white/95 p-2.5 shadow-sm backdrop-blur sm:w-64 sm:p-3">
       <div className="flex items-baseline justify-between text-xs">
         <span className="font-semibold text-slate-800">
           {scale.title} ({scale.unit})
@@ -35,7 +35,8 @@ export default function Legend({ layer, grid, hoverValue }: { layer: Layer; grid
         ))}
       </div>
       {grid && (
-        <p className="mt-2 text-[11px] text-slate-500">
+        // On a phone the source line is hidden to keep the key small; the (i) tooltip still explains the data.
+        <p className="mt-2 hidden text-[11px] text-slate-500 sm:block">
           {SOURCE_TEXT[grid.source] ?? grid.source} · {grid.step}° grid ·{" "}
           {grid.data_from === "postgres" ? "stored by the daily pipeline" : "IMD archive files"}
         </p>

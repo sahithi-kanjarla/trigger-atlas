@@ -1,7 +1,9 @@
 // The side panel for a clicked place: that day's weather, the last 30 days of rain,
 // "Would this have paid?" (20-year backtest) and the neighbour mismatch score.
-// On a phone it becomes a sheet at the bottom of the screen.
+// On a phone it becomes a sheet at the bottom of the screen. It starts at half height so the
+// map stays visible above it; the grey handle expands it, and x (or the phone's Back) closes it.
 
+import { useState } from "react";
 import { api, type Backtest, type Mismatch, type Weather } from "../api";
 import { longDate, rupees } from "../lib/format";
 import { useLoad, type Load } from "../lib/useLoad";
@@ -21,22 +23,36 @@ export default function Panel({ point, date, onClose }: Props) {
   // The 20-year numbers don't depend on the chosen date, only on the place.
   const backtest = useLoad((s) => api.backtest(lat, lon, s), [lat, lon]);
   const mismatch = useLoad((s) => api.mismatch(lat, lon, s), [lat, lon]);
+  const [expanded, setExpanded] = useState(false); // phone only
 
   return (
-    <aside className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 max-h-[62vh] overflow-y-auto rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:inset-x-auto sm:bottom-3 sm:right-3 sm:top-3 sm:max-h-none sm:w-[380px] sm:rounded-2xl">
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur">
+    <aside
+      className={`pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-2xl border border-slate-200 bg-white shadow-[0_-8px_30px_rgba(15,23,42,0.12)] transition-[max-height] duration-300 sm:inset-x-auto sm:bottom-3 sm:right-3 sm:top-3 sm:max-h-none sm:w-[380px] sm:rounded-2xl sm:shadow-xl ${
+        expanded ? "max-h-[calc(100%-2.5rem)]" : "max-h-[50%]"
+      }`}
+    >
+      {/* Phone: the grab handle. Tap to grow the sheet or shrink it back. */}
+      <button
+        onClick={() => setExpanded((e) => !e)}
+        aria-label={expanded ? "Show less" : "Show more"}
+        className="flex h-5 w-full shrink-0 items-center justify-center sm:hidden"
+      >
+        <span className="h-1 w-10 rounded-full bg-slate-300" />
+      </button>
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 pb-3 sm:py-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">{point.name ?? "Selected place"}</h2>
           <p className="text-xs tabular-nums text-slate-500">
             {lat.toFixed(3)}° N, {lon.toFixed(3)}° E
           </p>
         </div>
-        <button onClick={onClose} aria-label="Close panel" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" /></svg>
+        <button onClick={onClose} aria-label="Close and go back to the map" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
+          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" /></svg>
         </button>
       </div>
 
-      <div className="space-y-6 px-5 py-5">
+      {/* Only this part scrolls, so the name and the x never scroll away. */}
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
         <Today weather={weather} />
         <Section title="Last 30 days (mm)" tip="Daily rain from IMD. The dashed line is the 80 mm level: on any day a bar reaches it, an 80 mm policy here would have paid automatically.">
           {!weather ? <Skeleton h="h-44" /> : weather.error ? <ErrorText text={weather.error} /> : (

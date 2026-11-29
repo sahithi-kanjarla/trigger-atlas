@@ -4,7 +4,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Place } from "../api";
 
-export default function SearchBox({ onPick }: { onPick: (place: Place) => void }) {
+interface Props {
+  onPick: (place: Place) => void;
+  autoFocus?: boolean; // the phone search opens on a tap, so the keyboard should come up at once
+  className?: string;
+}
+
+export default function SearchBox({ onPick, autoFocus, className = "w-full sm:w-72" }: Props) {
   const [text, setText] = useState("");
   const [results, setResults] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
@@ -43,12 +49,13 @@ export default function SearchBox({ onPick }: { onPick: (place: Place) => void }
   };
 
   return (
-    <div ref={box} className="relative w-full sm:w-72">
+    <div ref={box} className={`relative ${className}`}>
       <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
         <circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" />
       </svg>
       <input
         type="search"
+        autoFocus={autoFocus}
         value={text}
         placeholder="Search a city or town"
         aria-label="Search a city or town"

@@ -31,25 +31,31 @@ export const SCALES: Record<Layer, Scale> = {
       { value: 204.5, color: "#172554", alpha: 0.92 },
     ],
   },
+  // Breaks are tuned to India's real range (cold Himalaya to hot plains), so a normal day
+  // shows visible differences instead of one flat orange. Yellow -> orange -> brown, never red.
   temp: {
     title: "Temperature",
     unit: "°C",
     stops: [
-      { value: -10, color: "#fffbeb", alpha: 0.75 },
-      { value: 10, color: "#fde68a", alpha: 0.75 },
-      { value: 22, color: "#fbbf24", alpha: 0.75 },
-      { value: 30, color: "#f59e0b", alpha: 0.75 },
-      { value: 38, color: "#b45309", alpha: 0.8 },
+      { value: 0, color: "#fef9c3", alpha: 0.7 },
+      { value: 12, color: "#fde047", alpha: 0.75 },
+      { value: 20, color: "#fbbf24", alpha: 0.8 },
+      { value: 26, color: "#f97316", alpha: 0.82 },
+      { value: 32, color: "#c2410c", alpha: 0.85 },
+      { value: 40, color: "#7c2d12", alpha: 0.9 },
     ],
   },
+  // Clear sky stays see-through; thicker cloud gets a darker blue-grey, strong enough to
+  // read on the light base map even on a mostly clear day.
   cloud: {
     title: "Cloud cover",
     unit: "%",
     stops: [
-      { value: 0, color: "#f1f5f9", alpha: 0 },
-      { value: 30, color: "#cbd5e1", alpha: 0.45 },
-      { value: 70, color: "#94a3b8", alpha: 0.7 },
-      { value: 100, color: "#475569", alpha: 0.85 },
+      { value: 0, color: "#e2e8f0", alpha: 0 },
+      { value: 10, color: "#cbd5e1", alpha: 0.35 },
+      { value: 30, color: "#94a3b8", alpha: 0.6 },
+      { value: 60, color: "#64748b", alpha: 0.75 },
+      { value: 100, color: "#334155", alpha: 0.88 },
     ],
   },
 };

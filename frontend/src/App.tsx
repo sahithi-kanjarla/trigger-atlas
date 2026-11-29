@@ -2,7 +2,7 @@
 // Which page shows is decided by the URL hash (see lib/route.ts).
 // The header sits outside the scrolling area, so it always stays at the top ("sticky").
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { longDate } from "./lib/format";
 import { useLoad } from "./lib/useLoad";
@@ -49,7 +49,8 @@ export default function App() {
           </nav>
         </div>
       </header>
-      {demo?.demo_mode && <DemoNote lastDay={demo.last_run?.pipeline_day} />}
+      {/* The demo note shows only on the Start page, and can be closed for good. */}
+      {demo?.demo_mode && path === "/" && <DemoNote lastDay={demo.last_run?.pipeline_day} />}
 
       <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {path === "/" && <HomePage />}
@@ -72,12 +73,26 @@ export default function App() {
   );
 }
 
-/** One quiet line on the hosted demo, so visitors know what is live and what is pre-computed. */
+const DEMO_NOTE_KEY = "trigger-atlas:demo-note-closed";
+
+/** One quiet line on the hosted demo, so visitors know what is live and what is pre-computed.
+ *  The x hides it, and localStorage remembers that, so it stays hidden on the next visit. */
 function DemoNote({ lastDay }: { lastDay?: string }) {
+  const [closed, setClosed] = useState(() => localStorage.getItem(DEMO_NOTE_KEY) === "1");
+  if (closed) return null;
+  const close = () => {
+    localStorage.setItem(DEMO_NOTE_KEY, "1");
+    setClosed(true);
+  };
   return (
-    <p className="border-b border-slate-200 bg-slate-50 px-5 py-1.5 text-center text-xs text-slate-600">
-      Live demo, updated every morning{lastDay ? ` (last: rain day ${longDate(lastDay)})` : ""}. Read-only; 20-year history is
-      pre-computed, and old rain maps are kept for key days only.
-    </p>
+    <div className="flex items-start gap-2 border-b border-slate-200 bg-slate-50 py-1.5 pl-5 pr-2 text-xs text-slate-600 sm:items-center sm:justify-center">
+      <p className="flex-1 sm:flex-none sm:text-center">
+        Live demo, updated every morning{lastDay ? ` (last: rain day ${longDate(lastDay)})` : ""}. Read-only; 20-year history is
+        pre-computed, and old rain maps are kept for key days only.
+      </p>
+      <button onClick={close} aria-label="Hide this note" className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" /></svg>
+      </button>
+    </div>
   );
 }
