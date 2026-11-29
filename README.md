@@ -3,7 +3,7 @@
 A weather-insurance engine that automatically pays people when heavy rain hits, tested on 20 years of
 real Indian rainfall.
 
-**Live demo:** `https://<your-project>.vercel.app` (coming soon)
+**Live demo:** https://trigger-atlas-ochre.vercel.app
 
 **Demo video:** `https://<demo-video-link>` (coming soon)
 

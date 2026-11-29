@@ -8,3 +8,7 @@ dist/
 airflow/logs/
 CLAUDE.md
 docs/
+
+.vercel
+.env*
+!.env.example
