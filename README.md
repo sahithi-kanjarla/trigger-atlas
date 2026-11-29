@@ -29,6 +29,9 @@ of real rain to measure how often that "wrong area" problem happens, and tests a
 | **Rain across India, 14 Oct 2020** | **One place: last 30 days and 20 years** |
 | ![India rain map on 14 Oct 2020](docs/screenshots/map-india.png) | ![Map with the Hyderabad panel](docs/screenshots/map.png) |
 
+![Hyderabad flood replay: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid ₹11,500](docs/screenshots/hyderabad-flood-replay.png)
+*Replaying the Hyderabad floods: on 14 Oct 2020, 190 mm fell and all 15 sample policies would have paid, ₹11,500 in total.*
+
 ## How it works
 
 1. **Fetch the rain.** Every morning, download yesterday's official IMD rainfall.
@@ -39,11 +42,32 @@ of real rain to measure how often that "wrong area" problem happens, and tests a
 
 ```mermaid
 flowchart LR
-  IMD["IMD rainfall<br/>(official, daily)"] --> AF["Daily pipeline<br/>(Airflow)"]
-  AF --> PG[("PostgreSQL")]
-  PG --> API["FastAPI"]
-  API --> WEB["Website<br/>(React map)"]
+  subgraph sources["Real weather data (free)"]
+    IMD["IMD rainfall<br/>0.25° grid, daily<br/>(official, pays)"]
+    OM["Open-Meteo<br/>temperature, cloud,<br/>ERA5 rain (compare only)"]
+  end
+
+  subgraph pipeline["Daily pipeline: Airflow, 06:00 UTC"]
+    direction TB
+    F["Step 1: fetch_weather"] --> V["Step 2: validate"] --> E["Step 3: evaluate_policies"] --> R["Step 4: refresh_insights"]
+  end
+
+  subgraph db["PostgreSQL 16"]
+    T[("readings · products · policies<br/>payouts (unique per policy + day)<br/>review_queue")]
+  end
+
+  IMD --> F
+  OM --> F
+  F --> T
+  V --> T
+  E -- "payouts or needs review" --> T
+  R --> T
+  T <--> API["FastAPI<br/>/policies · /payouts · /replay<br/>/grid · /weather · /backtest · /rules/compare"]
+  API --> WEB["React website<br/>MapLibre map · Recharts"]
 ```
+
+Locally everything runs with `docker compose up`. The hosted demo runs the same four steps from a
+GitHub Actions cron, with Postgres on Neon and the website and API on Vercel.
 
 ## What I found
 
@@ -151,43 +175,6 @@ docker compose exec backend python -m app.pipeline.refresh_insights
 
 The 86 pytest tests cover trigger evaluation, tiered payouts, idempotency, the needs-review path, the
 insights maths, the map endpoints and demo mode. They use a separate `trigger_atlas_test` database.
-
-</details>
-
-<details>
-<summary><b>Project structure</b></summary>
-
-```
-backend/app/
-  pipeline/        fetch_weather, validate, evaluate_policies, refresh_insights, backfill
-  insights/        backtest, neighbour mismatch, rule comparison, ERA5 check
-  maps/            /grid, /weather, /places
-  demo/            demo_cache: build, daily refresh, status endpoint
-  api.py           policies, payouts, review queue, replay
-  payout_rules.py  tier logic (pure function, heavily tested)
-  imd_cells.py     IMD grid geometry in plain Python
-backend/alembic/   database migrations
-backend/tests/     pytest suite
-airflow/dags/      the daily DAG
-frontend/src/      React pages and components
-api/index.py       Vercel entry point for the hosted API
-vercel.json        Vercel build, region (sin1) and /api routing
-.github/workflows/ the hosted demo's daily pipeline
-docs/              deployment guide, demo script, screenshots
-```
-
-</details>
-
-<details>
-<summary><b>Roadmap</b></summary>
-
-- **Satellite rainfall as a second opinion.** Add CHIRPS (~5 km) and GPM IMERG (~10 km) to test whether
-  a finer grid reduces the 74% neighbour mismatch.
-- **More perils: drought and heat.** Same engine, different index: monsoon rain below 60% of normal, or
-  daily maximum temperature above IMD's heatwave levels.
-- **Roll the 20-year window forward automatically** when IMD publishes a new yearly archive.
-- **Review-queue alerting**, e.g. an email when a policy-day needs a human decision.
-- **A proper return-period fit** (e.g. GEV) instead of the simple "4th-largest of 20 yearly maxima".
 
 </details>
 
